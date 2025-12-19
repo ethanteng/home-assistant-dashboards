@@ -1,0 +1,104 @@
+// Home Assistant API client
+
+import axios, { AxiosInstance } from 'axios';
+import { HAEntity, NormalizedEntity, ServiceCall, ServicesResponse } from '../types';
+
+const HA_BASE_URL = process.env.HA_BASE_URL || 'http://homeassistant.local:8123';
+const HA_TOKEN = process.env.HA_TOKEN;
+
+if (!HA_TOKEN) {
+  console.warn('Warning: HA_TOKEN environment variable is not set');
+}
+
+const client: AxiosInstance = axios.create({
+  baseURL: HA_BASE_URL,
+  headers: {
+    'Authorization': `Bearer ${HA_TOKEN}`,
+    'Content-Type': 'application/json',
+  },
+});
+
+export async function getStates(): Promise<HAEntity[]> {
+  try {
+    const response = await client.get<HAEntity[]>('/api/states');
+    return response.data;
+  } catch (error) {
+    console.error('Error fetching states from Home Assistant:', error);
+    throw new Error('Failed to fetch states from Home Assistant');
+  }
+}
+
+export async function getServices(): Promise<ServicesResponse> {
+  try {
+    const response = await client.get<ServicesResponse>('/api/services');
+    return response.data;
+  } catch (error) {
+    console.error('Error fetching services from Home Assistant:', error);
+    throw new Error('Failed to fetch services from Home Assistant');
+  }
+}
+
+export async function callService(serviceCall: ServiceCall): Promise<any> {
+  try {
+    const { domain, service, target, data } = serviceCall;
+    const url = `/api/services/${domain}/${service}`;
+    
+    const payload: any = {};
+    if (target) {
+      payload.target = target;
+    }
+    if (data) {
+      payload.service_data = data;
+    }
+    
+    const response = await client.post(url, payload);
+    return response.data;
+  } catch (error: any) {
+    console.error('Error calling Home Assistant service:', error);
+    const message = error.response?.data?.message || error.message || 'Failed to call service';
+    throw new Error(message);
+  }
+}
+
+export async function getCameraSnapshot(entityId: string): Promise<Buffer> {
+  try {
+    const response = await client.get(`/api/camera_proxy/${entityId}`, {
+      responseType: 'arraybuffer',
+    });
+    return Buffer.from(response.data);
+  } catch (error) {
+    console.error(`Error fetching camera snapshot for ${entityId}:`, error);
+    throw new Error(`Failed to fetch camera snapshot for ${entityId}`);
+  }
+}
+
+export function normalizeEntity(entity: HAEntity): NormalizedEntity {
+  const [domain] = entity.entity_id.split('.');
+  const name = entity.attributes.friendly_name || entity.entity_id;
+  
+  // Filter attributes to avoid huge blobs
+  const importantAttributes: Record<string, any> = {};
+  const importantKeys = [
+    'device_class',
+    'unit_of_measurement',
+    'icon',
+    'entity_picture',
+    'supported_features',
+    'code_format',
+  ];
+  
+  for (const key of importantKeys) {
+    if (key in entity.attributes) {
+      importantAttributes[key] = entity.attributes[key];
+    }
+  }
+  
+  return {
+    entity_id: entity.entity_id,
+    domain,
+    name,
+    state: entity.state,
+    attributes: importantAttributes,
+  };
+}
+

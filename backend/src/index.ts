@@ -1,0 +1,47 @@
+// Express server entry point
+
+import express from 'express';
+import cors from 'cors';
+import path from 'path';
+import healthRoutes from './routes/health';
+import discoverRoutes from './routes/discover';
+import serviceRoutes from './routes/service';
+import pinsRoutes from './routes/pins';
+import cameraRoutes from './routes/camera';
+import { basicAuth } from './middleware/auth';
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+// Middleware
+app.use(cors());
+app.use(express.json());
+app.use(basicAuth);
+
+// API routes
+app.use('/api/health', healthRoutes);
+app.use('/api/discover', discoverRoutes);
+app.use('/api/service', serviceRoutes);
+app.use('/api/pins', pinsRoutes);
+app.use('/api/camera', cameraRoutes);
+
+// Serve static frontend in production
+if (process.env.NODE_ENV === 'production') {
+  const frontendPath = path.join(__dirname, '../frontend/dist');
+  app.use(express.static(frontendPath));
+  
+  // Serve index.html for all non-API routes (SPA routing)
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api')) {
+      return next();
+    }
+    res.sendFile(path.join(frontendPath, 'index.html'));
+  });
+}
+
+app.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
+  console.log(`HA_BASE_URL: ${process.env.HA_BASE_URL || 'not set'}`);
+  console.log(`HA_TOKEN: ${process.env.HA_TOKEN ? 'set' : 'not set'}`);
+});
+
