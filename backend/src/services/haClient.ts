@@ -96,6 +96,7 @@ export function normalizeEntity(entity: HAEntity): NormalizedEntity {
     'supported_features',
     'code_format',
     'device_id',
+    'friendly_name',
   ];
   
   for (const key of importantKeys) {

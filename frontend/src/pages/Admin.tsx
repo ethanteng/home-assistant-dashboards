@@ -7,14 +7,12 @@ import { EntityCard } from '../components/EntityCard';
 import { PinButton } from '../components/PinButton';
 import type { Entity } from '../types';
 
-// Extract device prefix from entity ID or name
+// Extract device name from friendly_name attribute, falling back to entity parsing
 function extractDevicePrefix(entity: Entity): string {
-  // Try entity_id first (more consistent)
-  const entityId = entity.entity_id;
-  const parts = entityId.split('.');
-  if (parts.length > 1) {
-    const idPart = parts[1]; // e.g., "front_gate_light" from "light.front_gate_light"
-    const idWords = idPart.split('_');
+  // Priority 1: Use friendly_name attribute if available
+  const friendlyName = entity.attributes?.friendly_name;
+  if (friendlyName && typeof friendlyName === 'string') {
+    const friendlyWords = friendlyName.split(/\s+/);
     
     // Common suffixes/attributes to ignore when grouping
     const suffixes = [
@@ -23,36 +21,27 @@ function extractDevicePrefix(entity: Entity): string {
       'activity', 'ding', 'last', 'next', 'automatic', 'backup', 'manager', 
       'scheduled', 'successful', 'attempted', 'siren', 'rain', 'safety',
       'page', 'drum', 'duplex', 'unit', 'toner', 'black', 'external', 'ip',
-      'wan', 'live', 'view', 'test', 'announcement', 'alert'
+      'wan', 'live', 'view', 'test', 'announcement', 'alert', 'dawn', 'dusk',
+      'rising', 'setting', 'midnight', 'noon', 'series', 'bk'
     ];
     
     // Find the longest prefix that doesn't end with a common suffix
-    // Start from the end and work backwards
-    for (let i = idWords.length; i > 0; i--) {
-      const lastWord = idWords[i - 1].toLowerCase();
+    for (let i = friendlyWords.length; i > 0; i--) {
+      const lastWord = friendlyWords[i - 1].toLowerCase();
       if (!suffixes.includes(lastWord) || i === 1) {
-        const prefix = idWords.slice(0, i).join('_');
-        // Capitalize words for display
-        return prefix.split('_').map(word => 
-          word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
-        ).join(' ');
+        return friendlyWords.slice(0, i).join(' ');
       }
     }
     
-    // Fallback: use first two words if available
-    if (idWords.length >= 2) {
-      return idWords.slice(0, 2).map(word => 
-        word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
-      ).join(' ');
+    // If all words are suffixes, use first word or two
+    if (friendlyWords.length >= 2) {
+      return friendlyWords.slice(0, 2).join(' ');
     }
     
-    // Last resort: capitalize the whole thing
-    return idPart.split('_').map(word => 
-      word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
-    ).join(' ');
+    return friendlyName;
   }
   
-  // Fallback to entity name parsing
+  // Priority 2: Fall back to entity name (which might be derived from friendly_name)
   const name = entity.name;
   const nameWords = name.split(/\s+/);
   
@@ -72,6 +61,25 @@ function extractDevicePrefix(entity: Entity): string {
   // Use first two words if available
   if (nameWords.length >= 2) {
     return nameWords.slice(0, 2).join(' ');
+  }
+  
+  // Priority 3: Fall back to entity_id parsing
+  const entityId = entity.entity_id;
+  const parts = entityId.split('.');
+  if (parts.length > 1) {
+    const idPart = parts[1];
+    const idWords = idPart.split('_');
+    
+    // Use first two words from entity_id
+    if (idWords.length >= 2) {
+      return idWords.slice(0, 2).map(word => 
+        word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
+      ).join(' ');
+    }
+    
+    return idPart.split('_').map(word => 
+      word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
+    ).join(' ');
   }
   
   return name;
