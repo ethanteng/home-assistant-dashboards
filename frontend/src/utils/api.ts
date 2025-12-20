@@ -28,7 +28,10 @@ async function fetchJSON<T>(url: string, options?: RequestInit): Promise<T> {
     return response.json();
   } catch (error: any) {
     if (error instanceof TypeError && error.message.includes('Failed to fetch')) {
-      throw new Error('Failed to connect to backend. Is the server running?');
+      throw new Error('Failed to connect to backend. Make sure the backend server is running. Run: cd backend && npm run dev');
+    }
+    if (error.message.includes('404')) {
+      throw new Error('Backend endpoint not found. Make sure the backend server is running and the proxy is configured correctly.');
     }
     throw error;
   }
