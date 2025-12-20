@@ -289,11 +289,10 @@ export function Overview() {
   return (
     <div className="min-h-screen bg-gray-900 text-gray-100 p-4 md:p-6">
       <div className="max-w-7xl mx-auto">
-        <h1 className="text-3xl md:text-4xl font-bold mb-6">Bella Vista Dashboard</h1>
+        <h1 className="text-3xl md:text-4xl font-bold mb-6">Devices</h1>
 
         {/* Pinned Devices */}
         <div>
-          <h2 className="text-2xl font-bold mb-4">Pinned Devices</h2>
           {Object.keys(pinnedEntitiesByDevice).length === 0 ? (
             <div className="bg-gray-800 rounded-lg p-8 border border-gray-700 text-center text-gray-400">
               No pinned devices. Pin devices from the Admin page to see them here.

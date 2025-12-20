@@ -9,7 +9,7 @@ function Navigation() {
   const location = useLocation();
 
   const navItems = [
-    { path: '/', label: 'Overview' },
+    { path: '/', label: 'Pinned' },
     { path: '/admin', label: 'Admin' },
   ];
 
