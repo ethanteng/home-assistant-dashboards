@@ -30,8 +30,21 @@ export async function getStates(): Promise<HAEntity[]> {
 
 export async function getServices(): Promise<ServicesResponse> {
   try {
-    const response = await client.get<ServicesResponse>('/api/services');
-    return response.data;
+    // Home Assistant /api/services returns an array of { domain: string, services: string[] }
+    const response = await client.get<Array<{ domain: string; services: string[] }>>('/api/services');
+    
+    // Transform array format to our ServicesResponse format
+    const servicesResponse: ServicesResponse = {};
+    response.data.forEach(({ domain, services }) => {
+      servicesResponse[domain] = {};
+      services.forEach(service => {
+        servicesResponse[domain][service] = {
+          description: service.replace(/_/g, ' '),
+        };
+      });
+    });
+    
+    return servicesResponse;
   } catch (error) {
     console.error('Error fetching services from Home Assistant:', error);
     throw new Error('Failed to fetch services from Home Assistant');
