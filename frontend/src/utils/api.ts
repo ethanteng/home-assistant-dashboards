@@ -5,14 +5,19 @@ import type { Entity, ServicesResponse, PinsData } from '../types';
 const API_BASE = '/api';
 
 async function fetchJSON<T>(url: string, options?: RequestInit): Promise<T> {
+  const fullUrl = `${API_BASE}${url}`;
+  console.log(`[API] ${options?.method || 'GET'} ${fullUrl}`);
+  
   try {
-    const response = await fetch(`${API_BASE}${url}`, {
+    const response = await fetch(fullUrl, {
       ...options,
       headers: {
         'Content-Type': 'application/json',
         ...options?.headers,
       },
     });
+    
+    console.log(`[API] Response: ${response.status} ${response.statusText} for ${fullUrl}`);
     
     if (!response.ok) {
       let errorMessage = `HTTP ${response.status}`;
