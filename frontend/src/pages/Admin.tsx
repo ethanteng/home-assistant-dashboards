@@ -7,10 +7,88 @@ import { EntityCard } from '../components/EntityCard';
 import { PinButton } from '../components/PinButton';
 import type { Entity } from '../types';
 
+// Hardcoded grouping rules for specific device patterns
+function getHardcodedDeviceName(friendlyName: string): string | null {
+  const lower = friendlyName.toLowerCase();
+  
+  // Back door vs Back Fence
+  if (lower.startsWith('back door')) return 'Back door';
+  if (lower.startsWith('back fence')) return 'Back Fence';
+  
+  // Basement splits
+  if (lower.startsWith('basement glass')) return 'Basement Glass';
+  if (lower.startsWith('basement entry')) return 'Basement Entry';
+  if (lower.startsWith('basement')) return 'Basement';
+  
+  // David's splits
+  if (lower.includes("david's echo buds (2nd generation)") && !lower.includes("david's 2nd echo buds")) {
+    return "David's Echo Buds (2nd Generation)";
+  }
+  if (lower.includes("david's 2nd echo buds (2nd generation)")) {
+    return "David's 2nd Echo Buds (2nd Generation)";
+  }
+  if (lower.includes("david's sonos roam 2")) {
+    return "David's Sonos Roam 2";
+  }
+  
+  // Ethan's splits
+  if (lower.startsWith("ethan's office")) return "Ethan's office";
+  if (lower.startsWith("ethan's tablet")) return "Ethan's Tablet";
+  
+  // Front splits - check more specific patterns first
+  if (lower.includes('front gate lock') || lower.includes('front gate keypad')) {
+    return 'Front gate Lock';
+  }
+  if (lower.startsWith('front gate')) return 'Front Gate';
+  if (lower.startsWith('front door')) return 'Front Door';
+  if (lower.startsWith('frontyard')) return 'Frontyard';
+  
+  // Master splits
+  if (lower.startsWith('master keychain')) return 'Master Keychain';
+  if (lower.startsWith('master bedroom')) return 'Master bedroom';
+  if (lower.startsWith('master bathroom')) return 'Master bathroom';
+  
+  // Mom splits
+  if (lower.includes("mom's alexa") || lower.includes("mom s alexa")) {
+    return "Mom's Alexa";
+  }
+  if (lower.startsWith('mom')) return 'Mom';
+  
+  // Douglas' office
+  if (lower.startsWith("douglas' office") || lower.startsWith("douglas's office")) {
+    return "Douglas' office";
+  }
+  
+  // Douglas's Echo Buds splits
+  if (lower.includes("douglas's echo buds v2") && !lower.includes("douglas's 2nd") && !lower.includes("douglas's 3rd")) {
+    return "Douglas's Echo Buds v2";
+  }
+  if (lower.includes("douglas's 2nd echo buds (2nd generation)")) {
+    return "Douglas's 2nd Echo Buds (2nd Generation)";
+  }
+  if (lower.includes("douglas's 3rd echo buds (2nd generation)")) {
+    return "Douglas's 3rd Echo Buds (2nd Generation)";
+  }
+  
+  return null;
+}
+
 // Find the longest common prefix among a set of friendly names
 function findLongestCommonPrefix(friendlyNames: string[]): string {
   if (friendlyNames.length === 0) return '';
   if (friendlyNames.length === 1) return friendlyNames[0];
+  
+  // Check if all names match a hardcoded pattern
+  const hardcodedNames = friendlyNames.map(name => getHardcodedDeviceName(name)).filter((n): n is string => n !== null);
+  if (hardcodedNames.length > 0) {
+    // If all entities have the same hardcoded name, use it
+    const uniqueHardcoded = [...new Set(hardcodedNames)];
+    if (uniqueHardcoded.length === 1) {
+      return uniqueHardcoded[0];
+    }
+    // If they have different hardcoded names, group by the hardcoded name
+    // This will be handled in the grouping function
+  }
   
   // Find the shortest name to use as base
   const sorted = [...friendlyNames].sort((a, b) => a.length - b.length);
@@ -43,6 +121,22 @@ function findRelatedEntities(entity: Entity, allEntities: Entity[]): Entity[] {
     return [entity];
   }
   
+  // Check for hardcoded grouping first
+  const hardcodedDeviceName = getHardcodedDeviceName(friendlyName);
+  if (hardcodedDeviceName) {
+    // Find all entities that match this hardcoded pattern
+    const matches = allEntities.filter(e => {
+      const otherFriendlyName = e.attributes?.friendly_name;
+      if (!otherFriendlyName || typeof otherFriendlyName !== 'string') return false;
+      const otherHardcoded = getHardcodedDeviceName(otherFriendlyName);
+      return otherHardcoded === hardcodedDeviceName;
+    });
+    
+    if (matches.length > 0) {
+      return matches;
+    }
+  }
+  
   const friendlyWords = friendlyName.split(/\s+/);
   let bestMatches: Entity[] = [entity];
   let bestMatchCount = 1;
@@ -57,6 +151,13 @@ function findRelatedEntities(entity: Entity, allEntities: Entity[]): Entity[] {
     const matches = allEntities.filter(e => {
       const otherFriendlyName = e.attributes?.friendly_name;
       if (!otherFriendlyName || typeof otherFriendlyName !== 'string') return false;
+      
+      // Skip if the other entity has a different hardcoded grouping
+      const otherHardcoded = getHardcodedDeviceName(otherFriendlyName);
+      if (hardcodedDeviceName && otherHardcoded && hardcodedDeviceName !== otherHardcoded) {
+        return false;
+      }
+      
       return otherFriendlyName.toLowerCase().startsWith(lowerCandidate);
     });
     
@@ -76,6 +177,12 @@ function extractDevicePrefix(entity: Entity, allEntities: Entity[]): string {
   // Priority 1: Use friendly_name attribute if available
   const friendlyName = entity.attributes?.friendly_name;
   if (friendlyName && typeof friendlyName === 'string') {
+    // Check for hardcoded grouping first
+    const hardcodedDeviceName = getHardcodedDeviceName(friendlyName);
+    if (hardcodedDeviceName) {
+      return hardcodedDeviceName;
+    }
+    
     // Find all related entities that share a common prefix
     const relatedEntities = findRelatedEntities(entity, allEntities);
     
