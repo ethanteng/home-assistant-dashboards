@@ -1,24 +1,37 @@
 // API client functions
 
-import type { Entity, ServicesResponse } from '../types';
+import type { Entity, ServicesResponse, PinsData } from '../types';
 
 const API_BASE = '/api';
 
 async function fetchJSON<T>(url: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE}${url}`, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options?.headers,
-    },
-  });
-  
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: 'Unknown error' }));
-    throw new Error(error.error || `HTTP ${response.status}`);
+  try {
+    const response = await fetch(`${API_BASE}${url}`, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options?.headers,
+      },
+    });
+    
+    if (!response.ok) {
+      let errorMessage = `HTTP ${response.status}`;
+      try {
+        const errorData = await response.json();
+        errorMessage = errorData.error || errorMessage;
+      } catch {
+        errorMessage = `HTTP ${response.status}: ${response.statusText}`;
+      }
+      throw new Error(errorMessage);
+    }
+    
+    return response.json();
+  } catch (error: any) {
+    if (error instanceof TypeError && error.message.includes('Failed to fetch')) {
+      throw new Error('Failed to connect to backend. Is the server running?');
+    }
+    throw error;
   }
-  
-  return response.json();
 }
 
 export async function getHealth(): Promise<{ ok: boolean }> {

@@ -19,6 +19,12 @@ app.use(cors());
 app.use(express.json());
 app.use(basicAuth);
 
+// Debug: Log all API requests
+app.use('/api', (req, res, next) => {
+  console.log(`${req.method} ${req.path}`);
+  next();
+});
+
 // API routes
 app.use('/api/health', healthRoutes);
 app.use('/api/discover', discoverRoutes);
@@ -40,7 +46,7 @@ if (process.env.NODE_ENV === 'production') {
   });
 }
 
-app.listen(PORT, () => {
+app.listen(PORT, '0.0.0.0', () => {
   console.log(`Server running on port ${PORT}`);
   console.log(`HA_BASE_URL: ${process.env.HA_BASE_URL || 'not set'}`);
   console.log(`HA_TOKEN: ${process.env.HA_TOKEN ? 'set' : 'not set'}`);
