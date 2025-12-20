@@ -6,7 +6,6 @@ import { usePins } from '../hooks/usePins';
 import { AlarmControl } from '../components/AlarmControl';
 import { EntityCard } from '../components/EntityCard';
 import { PinButton } from '../components/PinButton';
-import type { Entity } from '../types';
 
 export function Security() {
   const { entities } = useEntities();

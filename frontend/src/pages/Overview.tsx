@@ -6,7 +6,6 @@ import { usePins } from '../hooks/usePins';
 import { useActivity } from '../hooks/useActivity';
 import { EntityCard } from '../components/EntityCard';
 import { ActivityLog } from '../components/ActivityLog';
-import type { Entity } from '../types';
 
 export function Overview() {
   const { entities } = useEntities();
@@ -28,15 +27,6 @@ export function Overview() {
       const id = e.entity_id.toLowerCase();
       return (name.includes('door') || name.includes('contact') || name.includes('entry') || name.includes('window') ||
               id.includes('door') || id.includes('contact') || id.includes('entry') || id.includes('window'));
-    });
-  }, [entities]);
-
-  const motionEntities = useMemo(() => {
-    return entities.filter(e => {
-      if (e.domain !== 'binary_sensor') return false;
-      const name = e.name.toLowerCase();
-      const id = e.entity_id.toLowerCase();
-      return (name.includes('motion') || name.includes('pir') || id.includes('motion') || id.includes('pir'));
     });
   }, [entities]);
 

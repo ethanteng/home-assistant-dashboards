@@ -5,9 +5,8 @@ import type { Entity, ActivityEvent } from '../types';
 
 const MAX_EVENTS = 50;
 
-function isImportantEvent(entity: Entity, oldState?: string): boolean {
+function isImportantEvent(entity: Entity, _oldState?: string): boolean {
   const state = entity.state.toLowerCase();
-  const old = oldState?.toLowerCase();
   const name = entity.name.toLowerCase();
   const entityId = entity.entity_id.toLowerCase();
   
