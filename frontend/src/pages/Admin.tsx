@@ -36,6 +36,7 @@ function findLongestCommonPrefix(friendlyNames: string[]): string {
 }
 
 // Find all entities that share a common prefix with the given entity
+// This function finds the prefix that matches the MOST entities (preferring shorter prefixes when tied)
 function findRelatedEntities(entity: Entity, allEntities: Entity[]): Entity[] {
   const friendlyName = entity.attributes?.friendly_name;
   if (!friendlyName || typeof friendlyName !== 'string') {
@@ -43,6 +44,8 @@ function findRelatedEntities(entity: Entity, allEntities: Entity[]): Entity[] {
   }
   
   const friendlyWords = friendlyName.split(/\s+/);
+  let bestMatches: Entity[] = [entity];
+  let bestMatchCount = 1;
   
   // Try progressively shorter prefixes to find the best grouping
   // Start with the full name and work backwards
@@ -57,14 +60,15 @@ function findRelatedEntities(entity: Entity, allEntities: Entity[]): Entity[] {
       return otherFriendlyName.toLowerCase().startsWith(lowerCandidate);
     });
     
-    // If we found multiple matches (including self), use this prefix
-    if (matches.length > 1) {
-      return matches;
+    // If this prefix matches more entities than our current best, use it
+    // This ensures "Back door Entry" and "Back door Motion" group under "Back door"
+    if (matches.length > bestMatchCount) {
+      bestMatches = matches;
+      bestMatchCount = matches.length;
     }
   }
   
-  // No related entities found, return just this one
-  return [entity];
+  return bestMatches;
 }
 
 // Extract device name from friendly_name attribute, falling back to entity parsing
@@ -169,8 +173,8 @@ export function Admin() {
   const { entities } = useEntities(undefined, true); // includeAll=true
   const { pins, pin, unpin, hide, unhide } = usePins();
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [selectedDevice, setSelectedDevice] = useState<string | null>(null);
-  const [selectedDomain, setSelectedDomain] = useState<string | null>(null);
+  const [selectedDevices, setSelectedDevices] = useState<string[]>([]);
+  const [selectedDomains, setSelectedDomains] = useState<string[]>([]);
 
   // Group entities by intelligent name parsing
   const entitiesByDevice = useMemo(() => {
@@ -210,17 +214,21 @@ export function Admin() {
   const filteredEntitiesByDevice = useMemo(() => {
     let filtered = { ...entitiesByDevice };
     
-    // Filter by selected device
-    if (selectedDevice) {
-      const deviceKey = selectedDevice.toLowerCase().replace(/\s+/g, '_');
-      if (filtered[deviceKey]) {
-        filtered = { [deviceKey]: filtered[deviceKey] };
-      } else {
-        filtered = {};
-      }
+    // Filter by selected devices
+    if (selectedDevices.length > 0) {
+      const deviceKeys = selectedDevices.map(deviceName => 
+        deviceName.toLowerCase().replace(/\s+/g, '_')
+      );
+      const filteredDevices: typeof filtered = {};
+      deviceKeys.forEach(deviceKey => {
+        if (filtered[deviceKey]) {
+          filteredDevices[deviceKey] = filtered[deviceKey];
+        }
+      });
+      filtered = filteredDevices;
     }
     
-    // Filter by selected domain and search query
+    // Filter by selected domains and search query
     Object.keys(filtered).forEach(deviceKey => {
       filtered[deviceKey] = {
         ...filtered[deviceKey],
@@ -229,7 +237,9 @@ export function Admin() {
           if (pins.hidden.includes(entity.entity_id)) return false;
           
           // Filter by domain
-          if (selectedDomain && entity.domain !== selectedDomain) return false;
+          if (selectedDomains.length > 0 && !selectedDomains.includes(entity.domain)) {
+            return false;
+          }
           
           // Filter by search query
           if (searchQuery) {
@@ -256,7 +266,7 @@ export function Admin() {
     });
     
     return filtered;
-  }, [entitiesByDevice, selectedDevice, selectedDomain, searchQuery, pins.hidden]);
+  }, [entitiesByDevice, selectedDevices, selectedDomains, searchQuery, pins.hidden]);
 
   return (
     <div className="min-h-screen bg-gray-900 text-gray-100 p-4 md:p-6">
@@ -280,49 +290,112 @@ export function Admin() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Device Filter */}
             <div>
-              <label className="block text-sm text-gray-400 mb-2">Filter by Device</label>
-              <select
-                value={selectedDevice || ''}
-                onChange={(e) => setSelectedDevice(e.target.value || null)}
-                className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="">All Devices</option>
+              <div className="flex items-center justify-between mb-2">
+                <label className="block text-sm text-gray-400">Filter by Device</label>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => {
+                      const allDeviceNames = availableDevices.map(deviceKey => 
+                        entitiesByDevice[deviceKey].deviceName
+                      );
+                      setSelectedDevices(allDeviceNames);
+                    }}
+                    className="text-xs text-blue-400 hover:text-blue-300"
+                  >
+                    Select All
+                  </button>
+                  <button
+                    onClick={() => setSelectedDevices([])}
+                    className="text-xs text-blue-400 hover:text-blue-300"
+                  >
+                    Clear All
+                  </button>
+                </div>
+              </div>
+              <div className="bg-gray-800 border border-gray-700 rounded-lg max-h-48 overflow-y-auto">
                 {availableDevices.map(deviceKey => {
                   const deviceData = entitiesByDevice[deviceKey];
+                  const isSelected = selectedDevices.includes(deviceData.deviceName);
                   return (
-                    <option key={deviceKey} value={deviceData.deviceName}>
-                      {deviceData.deviceName} ({deviceData.entities.length})
-                    </option>
+                    <label
+                      key={deviceKey}
+                      className="flex items-center px-4 py-2 hover:bg-gray-700 cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setSelectedDevices([...selectedDevices, deviceData.deviceName]);
+                          } else {
+                            setSelectedDevices(selectedDevices.filter(d => d !== deviceData.deviceName));
+                          }
+                        }}
+                        className="mr-3 w-4 h-4 text-blue-600 bg-gray-700 border-gray-600 rounded focus:ring-blue-500"
+                      />
+                      <span className="text-sm text-gray-100 flex-1">
+                        {deviceData.deviceName} ({deviceData.entities.length})
+                      </span>
+                    </label>
                   );
                 })}
-              </select>
+              </div>
             </div>
 
             {/* Domain Filter */}
             <div>
-              <label className="block text-sm text-gray-400 mb-2">Filter by Domain</label>
-              <select
-                value={selectedDomain || ''}
-                onChange={(e) => setSelectedDomain(e.target.value || null)}
-                className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="">All Domains</option>
-                {availableDomains.map(domain => (
-                  <option key={domain} value={domain}>
-                    {domain}
-                  </option>
-                ))}
-              </select>
+              <div className="flex items-center justify-between mb-2">
+                <label className="block text-sm text-gray-400">Filter by Domain</label>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => setSelectedDomains([...availableDomains])}
+                    className="text-xs text-blue-400 hover:text-blue-300"
+                  >
+                    Select All
+                  </button>
+                  <button
+                    onClick={() => setSelectedDomains([])}
+                    className="text-xs text-blue-400 hover:text-blue-300"
+                  >
+                    Clear All
+                  </button>
+                </div>
+              </div>
+              <div className="bg-gray-800 border border-gray-700 rounded-lg max-h-48 overflow-y-auto">
+                {availableDomains.map(domain => {
+                  const isSelected = selectedDomains.includes(domain);
+                  return (
+                    <label
+                      key={domain}
+                      className="flex items-center px-4 py-2 hover:bg-gray-700 cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setSelectedDomains([...selectedDomains, domain]);
+                          } else {
+                            setSelectedDomains(selectedDomains.filter(d => d !== domain));
+                          }
+                        }}
+                        className="mr-3 w-4 h-4 text-blue-600 bg-gray-700 border-gray-600 rounded focus:ring-blue-500"
+                      />
+                      <span className="text-sm text-gray-100">{domain}</span>
+                    </label>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
           {/* Clear Filters */}
-          {(selectedDevice || selectedDomain || searchQuery) && (
+          {(selectedDevices.length > 0 || selectedDomains.length > 0 || searchQuery) && (
             <div>
               <button
                 onClick={() => {
-                  setSelectedDevice(null);
-                  setSelectedDomain(null);
+                  setSelectedDevices([]);
+                  setSelectedDomains([]);
                   setSearchQuery('');
                 }}
                 className="text-sm text-blue-400 hover:text-blue-300"
