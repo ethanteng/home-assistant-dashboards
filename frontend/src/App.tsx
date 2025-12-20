@@ -2,9 +2,6 @@
 
 import { BrowserRouter, Routes, Route, Link, useLocation } from 'react-router-dom';
 import { Overview } from './pages/Overview';
-import { Security } from './pages/Security';
-import { Cameras } from './pages/Cameras';
-import { Announcements } from './pages/Announcements';
 import { Admin } from './pages/Admin';
 
 function Navigation() {
@@ -12,9 +9,6 @@ function Navigation() {
 
   const navItems = [
     { path: '/', label: 'Overview' },
-    { path: '/security', label: 'Security' },
-    { path: '/cameras', label: 'Cameras' },
-    { path: '/announcements', label: 'Announcements' },
     { path: '/admin', label: 'Admin' },
   ];
 
@@ -48,9 +42,6 @@ function App() {
         <Navigation />
         <Routes>
           <Route path="/" element={<Overview />} />
-          <Route path="/security" element={<Security />} />
-          <Route path="/cameras" element={<Cameras />} />
-          <Route path="/announcements" element={<Announcements />} />
           <Route path="/admin" element={<Admin />} />
         </Routes>
       </div>
