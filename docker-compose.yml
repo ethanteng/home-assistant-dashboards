@@ -5,7 +5,7 @@ services:
     build:
       context: .
       dockerfile: backend/Dockerfile
-    container_name: security-dashboard-backend
+    container_name: bella-vista-dashboard-backend
     ports:
       - "3100:3100"
     environment:

@@ -38,7 +38,7 @@ COPY --from=frontend-builder /app/frontend/dist ./frontend/dist
 RUN npm run build
 
 # Expose port
-EXPOSE 3000
+EXPOSE 3100
 
 # Start server
 CMD ["npm", "start"]
