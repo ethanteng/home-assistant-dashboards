@@ -7,11 +7,67 @@ import { EntityCard } from '../components/EntityCard';
 import { PinButton } from '../components/PinButton';
 import type { Entity } from '../types';
 
+// Extract device prefix from friendly_name by finding common prefixes across entities
+function findCommonPrefix(friendlyNames: string[]): string {
+  if (friendlyNames.length === 0) return '';
+  if (friendlyNames.length === 1) return friendlyNames[0];
+  
+  // Find the shortest name to use as base
+  const sorted = [...friendlyNames].sort((a, b) => a.length - b.length);
+  const shortest = sorted[0];
+  const shortestWords = shortest.split(/\s+/);
+  
+  // Try to find the longest common prefix
+  for (let prefixLength = shortestWords.length; prefixLength > 0; prefixLength--) {
+    const candidatePrefix = shortestWords.slice(0, prefixLength).join(' ');
+    const lowerCandidate = candidatePrefix.toLowerCase();
+    
+    // Check if all names start with this prefix
+    const allMatch = friendlyNames.every(name => 
+      name.toLowerCase().startsWith(lowerCandidate)
+    );
+    
+    if (allMatch) {
+      return candidatePrefix;
+    }
+  }
+  
+  return shortest;
+}
+
 // Extract device name from friendly_name attribute, falling back to entity parsing
-function extractDevicePrefix(entity: Entity): string {
+function extractDevicePrefix(entity: Entity, allEntities: Entity[]): string {
   // Priority 1: Use friendly_name attribute if available
   const friendlyName = entity.attributes?.friendly_name;
   if (friendlyName && typeof friendlyName === 'string') {
+    // Find all entities that share a prefix with this one
+    const relatedEntities = allEntities.filter(e => {
+      const otherFriendlyName = e.attributes?.friendly_name;
+      if (!otherFriendlyName || typeof otherFriendlyName !== 'string') return false;
+      
+      const thisWords = friendlyName.toLowerCase().split(/\s+/);
+      const otherWords = otherFriendlyName.toLowerCase().split(/\s+/);
+      
+      // Check if they share at least the first word
+      if (thisWords.length > 0 && otherWords.length > 0) {
+        return thisWords[0] === otherWords[0];
+      }
+      return false;
+    });
+    
+    if (relatedEntities.length > 1) {
+      // Find common prefix among related entities
+      const relatedFriendlyNames = relatedEntities
+        .map(e => e.attributes?.friendly_name)
+        .filter((name): name is string => typeof name === 'string');
+      
+      const commonPrefix = findCommonPrefix(relatedFriendlyNames);
+      if (commonPrefix) {
+        return commonPrefix;
+      }
+    }
+    
+    // Fallback: strip common suffixes from this entity's friendly_name
     const friendlyWords = friendlyName.split(/\s+/);
     
     // Common suffixes/attributes to ignore when grouping
@@ -22,7 +78,8 @@ function extractDevicePrefix(entity: Entity): string {
       'scheduled', 'successful', 'attempted', 'siren', 'rain', 'safety',
       'page', 'drum', 'duplex', 'unit', 'toner', 'black', 'external', 'ip',
       'wan', 'live', 'view', 'test', 'announcement', 'alert', 'dawn', 'dusk',
-      'rising', 'setting', 'midnight', 'noon', 'series', 'bk'
+      'rising', 'setting', 'midnight', 'noon', 'series', 'bk', 'camera',
+      'temperature', 'wi-fi', 'signal', 'strength'
     ];
     
     // Find the longest prefix that doesn't end with a common suffix
@@ -44,19 +101,6 @@ function extractDevicePrefix(entity: Entity): string {
   // Priority 2: Fall back to entity name (which might be derived from friendly_name)
   const name = entity.name;
   const nameWords = name.split(/\s+/);
-  
-  // Common prefixes to look for
-  const commonPrefixes = [
-    'Front Gate', 'Doorbell', 'Street', 'Printer', 'Living Room', 'Back Door', 
-    'Basement', 'Entrance', 'Frontyard', 'Backyard', 'Home Assistant',
-    'Brother', 'Google', 'Alexa', 'SimpliSafe', 'eero', 'Sun', 'Forecast'
-  ];
-  
-  for (const prefix of commonPrefixes) {
-    if (name.toLowerCase().startsWith(prefix.toLowerCase())) {
-      return prefix;
-    }
-  }
   
   // Use first two words if available
   if (nameWords.length >= 2) {
@@ -90,7 +134,7 @@ function groupEntitiesByName(entities: Entity[]): Record<string, { entities: Ent
   const grouped: Record<string, { entities: Entity[]; deviceName: string }> = {};
   
   entities.forEach(entity => {
-    const deviceName = extractDevicePrefix(entity);
+    const deviceName = extractDevicePrefix(entity, entities);
     
     // Normalize device name for grouping (lowercase, no spaces)
     const deviceKey = deviceName.toLowerCase().replace(/\s+/g, '_');
