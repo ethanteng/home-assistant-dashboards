@@ -38,6 +38,16 @@ export async function getServices(): Promise<ServicesResponse> {
   }
 }
 
+export async function getDevices(): Promise<any[]> {
+  try {
+    const response = await client.get<any[]>('/api/config/devices');
+    return response.data;
+  } catch (error) {
+    console.error('Error fetching devices from Home Assistant:', error);
+    throw new Error('Failed to fetch devices from Home Assistant');
+  }
+}
+
 export async function callService(serviceCall: ServiceCall): Promise<any> {
   try {
     const { domain, service, target, data } = serviceCall;

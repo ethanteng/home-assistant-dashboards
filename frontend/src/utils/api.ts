@@ -113,3 +113,7 @@ export function getCameraSnapshotUrl(entityId: string): string {
   return `${API_BASE}/camera/snapshot/${entityId}`;
 }
 
+export async function getDevices(): Promise<any[]> {
+  return fetchJSON('/discover/devices');
+}
+

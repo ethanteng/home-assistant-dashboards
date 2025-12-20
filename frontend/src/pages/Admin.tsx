@@ -3,6 +3,7 @@
 import { useState, useMemo } from 'react';
 import { useEntities } from '../hooks/useEntities';
 import { usePins } from '../hooks/usePins';
+import { useDevices } from '../hooks/useDevices';
 import { EntityCard } from '../components/EntityCard';
 import { PinButton } from '../components/PinButton';
 import type { Entity } from '../types';
@@ -10,21 +11,25 @@ import type { Entity } from '../types';
 export function Admin() {
   const { entities } = useEntities(undefined, true); // includeAll=true
   const { pins, pin, unpin, hide, unhide } = usePins();
+  const { entityToDeviceMap } = useDevices();
   const [selectedDomain, setSelectedDomain] = useState<string | null>(null);
   const [groupBy, setGroupBy] = useState<'domain' | 'device'>('domain');
 
-  // Group entities by device
+  // Group entities by device using device registry
   const entitiesByDevice = useMemo(() => {
-    const grouped: Record<string, Entity[]> = {};
+    const grouped: Record<string, { entities: Entity[]; deviceName: string }> = {};
     entities.forEach(entity => {
-      const deviceId = entity.attributes?.device_id || 'no_device';
+      const deviceInfo = entityToDeviceMap[entity.entity_id];
+      const deviceId = deviceInfo?.deviceId || 'no_device';
+      const deviceName = deviceInfo?.deviceName || 'No Device';
+
       if (!grouped[deviceId]) {
-        grouped[deviceId] = [];
+        grouped[deviceId] = { entities: [], deviceName };
       }
-      grouped[deviceId].push(entity);
+      grouped[deviceId].entities.push(entity);
     });
     return grouped;
-  }, [entities]);
+  }, [entities, entityToDeviceMap]);
 
   // Calculate statistics
   const stats = useMemo(() => {
@@ -197,53 +202,54 @@ export function Admin() {
         ) : (
           <div className="mb-8">
             <h2 className="text-2xl font-bold mb-4">Entities by Device</h2>
-            {Object.entries(entitiesByDevice)
-              .sort((a, b) => {
-                // Sort "no_device" to the end
-                if (a[0] === 'no_device') return 1;
-                if (b[0] === 'no_device') return -1;
-                return a[0].localeCompare(b[0]);
-              })
-              .map(([deviceId, deviceEntities]) => {
-                const visibleDeviceEntities = deviceEntities.filter(
-                  e => !pins.hidden.includes(e.entity_id)
-                );
-                if (visibleDeviceEntities.length === 0) return null;
+            {Object.keys(entitiesByDevice).length === 0 ? (
+              <div className="bg-gray-800 rounded-lg p-8 border border-gray-700 text-center text-gray-400">
+                Loading devices...
+              </div>
+            ) : (
+              Object.entries(entitiesByDevice)
+                .sort((a, b) => {
+                  // Sort "no_device" to the end
+                  if (a[0] === 'no_device') return 1;
+                  if (b[0] === 'no_device') return -1;
+                  return a[1].deviceName.localeCompare(b[1].deviceName);
+                })
+                .map(([deviceId, deviceData]) => {
+                  const visibleDeviceEntities = deviceData.entities.filter(
+                    e => !pins.hidden.includes(e.entity_id)
+                  );
+                  if (visibleDeviceEntities.length === 0) return null;
 
-                // Try to get device name from first entity (if available)
-                const deviceName = deviceEntities[0]?.attributes?.device_name || 
-                                 deviceEntities[0]?.attributes?.device?.name || 
-                                 deviceId;
-
-                return (
-                  <div key={deviceId} className="mb-6">
-                    <h3 className="text-lg font-semibold mb-3 text-gray-300">
-                      {deviceId === 'no_device' ? 'No Device' : deviceName} ({visibleDeviceEntities.length})
-                      {deviceId !== 'no_device' && (
-                        <span className="text-xs text-gray-500 ml-2">({deviceId})</span>
-                      )}
-                    </h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {visibleDeviceEntities.map(entity => (
-                        <div key={entity.entity_id} className="relative">
-                          <EntityCard entity={entity} compact />
-                          <div className="absolute top-1 right-1 z-10">
-                            <PinButton
-                              isPinned={pins.pinned.includes(entity.entity_id)}
-                              isHidden={pins.hidden.includes(entity.entity_id)}
-                              onPin={() => handlePin(entity.entity_id)}
-                              onUnpin={() => handlePin(entity.entity_id)}
-                              onHide={() => handleHide(entity.entity_id)}
-                              onUnhide={() => handleHide(entity.entity_id)}
-                              compact
-                            />
+                  return (
+                    <div key={deviceId} className="mb-6">
+                      <h3 className="text-lg font-semibold mb-3 text-gray-300">
+                        {deviceData.deviceName} ({visibleDeviceEntities.length})
+                        {deviceId !== 'no_device' && (
+                          <span className="text-xs text-gray-500 ml-2">({deviceId})</span>
+                        )}
+                      </h3>
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {visibleDeviceEntities.map(entity => (
+                          <div key={entity.entity_id} className="relative">
+                            <EntityCard entity={entity} compact />
+                            <div className="absolute top-1 right-1 z-10">
+                              <PinButton
+                                isPinned={pins.pinned.includes(entity.entity_id)}
+                                isHidden={pins.hidden.includes(entity.entity_id)}
+                                onPin={() => handlePin(entity.entity_id)}
+                                onUnpin={() => handlePin(entity.entity_id)}
+                                onHide={() => handleHide(entity.entity_id)}
+                                onUnhide={() => handleHide(entity.entity_id)}
+                                compact
+                              />
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })
+            )}
           </div>
         )}
       </div>

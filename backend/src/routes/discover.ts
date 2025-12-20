@@ -1,7 +1,7 @@
 // Entity and service discovery routes
 
 import { Router } from 'express';
-import { getStates, getServices, normalizeEntity } from '../services/haClient';
+import { getStates, getServices, getDevices, normalizeEntity } from '../services/haClient';
 import { NormalizedEntity } from '../types';
 
 const router = Router();
@@ -86,6 +86,16 @@ router.get('/services', async (req, res) => {
   } catch (error: any) {
     console.error('Error discovering services:', error);
     res.status(500).json({ error: error.message || 'Failed to discover services' });
+  }
+});
+
+router.get('/devices', async (req, res) => {
+  try {
+    const devices = await getDevices();
+    res.json(devices);
+  } catch (error: any) {
+    console.error('Error discovering devices:', error);
+    res.status(500).json({ error: error.message || 'Failed to discover devices' });
   }
 });
 
