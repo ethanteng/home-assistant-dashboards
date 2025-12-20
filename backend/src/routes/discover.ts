@@ -1,7 +1,7 @@
 // Entity and service discovery routes
 
 import { Router } from 'express';
-import { getStates, getServices, getDevices, normalizeEntity } from '../services/haClient';
+import { getStates, getServices, getDevices, normalizeEntity, getEntityState } from '../services/haClient';
 import { NormalizedEntity } from '../types';
 
 const router = Router();
@@ -96,6 +96,17 @@ router.get('/devices', async (req, res) => {
   } catch (error: any) {
     console.error('Error discovering devices:', error);
     res.status(500).json({ error: error.message || 'Failed to discover devices' });
+  }
+});
+
+router.get('/entities/:entityId', async (req, res) => {
+  try {
+    const { entityId } = req.params;
+    const entityState = await getEntityState(entityId);
+    res.json(entityState);
+  } catch (error: any) {
+    console.error(`Error fetching entity state for ${req.params.entityId}:`, error);
+    res.status(500).json({ error: error.message || 'Failed to fetch entity state' });
   }
 });
 

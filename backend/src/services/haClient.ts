@@ -28,6 +28,16 @@ export async function getStates(): Promise<HAEntity[]> {
   }
 }
 
+export async function getEntityState(entityId: string): Promise<HAEntity> {
+  try {
+    const response = await client.get<HAEntity>(`/api/states/${entityId}`);
+    return response.data;
+  } catch (error) {
+    console.error(`Error fetching state for ${entityId} from Home Assistant:`, error);
+    throw new Error(`Failed to fetch state for ${entityId}`);
+  }
+}
+
 export async function getServices(): Promise<ServicesResponse> {
   try {
     // Call Home Assistant's /api/services endpoint

@@ -117,3 +117,7 @@ export async function getDevices(): Promise<any[]> {
   return fetchJSON('/discover/devices');
 }
 
+export async function getEntityState(entityId: string): Promise<any> {
+  return fetchJSON(`/discover/entities/${encodeURIComponent(entityId)}`);
+}
+
