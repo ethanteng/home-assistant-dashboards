@@ -1,9 +1,13 @@
 // Express server entry point
 
-import 'dotenv/config';
+import dotenv from 'dotenv';
 import express from 'express';
 import cors from 'cors';
 import path from 'path';
+
+// Configure dotenv to load .env from project root (one level up from backend/)
+// process.cwd() is the backend/ directory when running npm run dev
+dotenv.config({ path: path.resolve(process.cwd(), '..', '.env') });
 import healthRoutes from './routes/health';
 import discoverRoutes from './routes/discover';
 import serviceRoutes from './routes/service';
