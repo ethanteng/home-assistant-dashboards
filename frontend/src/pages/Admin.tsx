@@ -3,33 +3,109 @@
 import { useState, useMemo } from 'react';
 import { useEntities } from '../hooks/useEntities';
 import { usePins } from '../hooks/usePins';
-import { useDevices } from '../hooks/useDevices';
 import { EntityCard } from '../components/EntityCard';
 import { PinButton } from '../components/PinButton';
 import type { Entity } from '../types';
 
+// Extract device prefix from entity ID or name
+function extractDevicePrefix(entity: Entity): string {
+  // Try entity_id first (more consistent)
+  const entityId = entity.entity_id;
+  const parts = entityId.split('.');
+  if (parts.length > 1) {
+    const idPart = parts[1]; // e.g., "front_gate_light" from "light.front_gate_light"
+    const idWords = idPart.split('_');
+    
+    // Common suffixes/attributes to ignore when grouping
+    const suffixes = [
+      'motion', 'battery', 'light', 'sensor', 'switch', 'status', 'volume', 
+      'counter', 'remaining', 'lifetime', 'detection', 'connectivity', 
+      'activity', 'ding', 'last', 'next', 'automatic', 'backup', 'manager', 
+      'scheduled', 'successful', 'attempted', 'siren', 'rain', 'safety',
+      'page', 'drum', 'duplex', 'unit', 'toner', 'black', 'external', 'ip',
+      'wan', 'live', 'view', 'test', 'announcement', 'alert'
+    ];
+    
+    // Find the longest prefix that doesn't end with a common suffix
+    // Start from the end and work backwards
+    for (let i = idWords.length; i > 0; i--) {
+      const lastWord = idWords[i - 1].toLowerCase();
+      if (!suffixes.includes(lastWord) || i === 1) {
+        const prefix = idWords.slice(0, i).join('_');
+        // Capitalize words for display
+        return prefix.split('_').map(word => 
+          word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
+        ).join(' ');
+      }
+    }
+    
+    // Fallback: use first two words if available
+    if (idWords.length >= 2) {
+      return idWords.slice(0, 2).map(word => 
+        word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
+      ).join(' ');
+    }
+    
+    // Last resort: capitalize the whole thing
+    return idPart.split('_').map(word => 
+      word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
+    ).join(' ');
+  }
+  
+  // Fallback to entity name parsing
+  const name = entity.name;
+  const nameWords = name.split(/\s+/);
+  
+  // Common prefixes to look for
+  const commonPrefixes = [
+    'Front Gate', 'Doorbell', 'Street', 'Printer', 'Living Room', 'Back Door', 
+    'Basement', 'Entrance', 'Frontyard', 'Backyard', 'Home Assistant',
+    'Brother', 'Google', 'Alexa', 'SimpliSafe', 'eero', 'Sun', 'Forecast'
+  ];
+  
+  for (const prefix of commonPrefixes) {
+    if (name.toLowerCase().startsWith(prefix.toLowerCase())) {
+      return prefix;
+    }
+  }
+  
+  // Use first two words if available
+  if (nameWords.length >= 2) {
+    return nameWords.slice(0, 2).join(' ');
+  }
+  
+  return name;
+}
+
+// Group entities by intelligent name parsing
+function groupEntitiesByName(entities: Entity[]): Record<string, { entities: Entity[]; deviceName: string }> {
+  const grouped: Record<string, { entities: Entity[]; deviceName: string }> = {};
+  
+  entities.forEach(entity => {
+    const deviceName = extractDevicePrefix(entity);
+    
+    // Normalize device name for grouping (lowercase, no spaces)
+    const deviceKey = deviceName.toLowerCase().replace(/\s+/g, '_');
+    
+    if (!grouped[deviceKey]) {
+      grouped[deviceKey] = { entities: [], deviceName };
+    }
+    grouped[deviceKey].entities.push(entity);
+  });
+  
+  return grouped;
+}
+
 export function Admin() {
   const { entities } = useEntities(undefined, true); // includeAll=true
   const { pins, pin, unpin, hide, unhide } = usePins();
-  const { entityToDeviceMap } = useDevices();
   const [selectedDomain, setSelectedDomain] = useState<string | null>(null);
   const [groupBy, setGroupBy] = useState<'domain' | 'device'>('domain');
 
-  // Group entities by device using device registry
+  // Group entities by intelligent name parsing
   const entitiesByDevice = useMemo(() => {
-    const grouped: Record<string, { entities: Entity[]; deviceName: string }> = {};
-    entities.forEach(entity => {
-      const deviceInfo = entityToDeviceMap[entity.entity_id];
-      const deviceId = deviceInfo?.deviceId || 'no_device';
-      const deviceName = deviceInfo?.deviceName || 'No Device';
-
-      if (!grouped[deviceId]) {
-        grouped[deviceId] = { entities: [], deviceName };
-      }
-      grouped[deviceId].entities.push(entity);
-    });
-    return grouped;
-  }, [entities, entityToDeviceMap]);
+    return groupEntitiesByName(entities);
+  }, [entities]);
 
   // Calculate statistics
   const stats = useMemo(() => {
@@ -204,29 +280,24 @@ export function Admin() {
             <h2 className="text-2xl font-bold mb-4">Entities by Device</h2>
             {Object.keys(entitiesByDevice).length === 0 ? (
               <div className="bg-gray-800 rounded-lg p-8 border border-gray-700 text-center text-gray-400">
-                Loading devices...
+                No entities found
               </div>
             ) : (
               Object.entries(entitiesByDevice)
                 .sort((a, b) => {
-                  // Sort "no_device" to the end
-                  if (a[0] === 'no_device') return 1;
-                  if (b[0] === 'no_device') return -1;
+                  // Sort by device name alphabetically
                   return a[1].deviceName.localeCompare(b[1].deviceName);
                 })
-                .map(([deviceId, deviceData]) => {
+                .map(([deviceKey, deviceData]) => {
                   const visibleDeviceEntities = deviceData.entities.filter(
                     e => !pins.hidden.includes(e.entity_id)
                   );
                   if (visibleDeviceEntities.length === 0) return null;
 
                   return (
-                    <div key={deviceId} className="mb-6">
+                    <div key={deviceKey} className="mb-6">
                       <h3 className="text-lg font-semibold mb-3 text-gray-300">
                         {deviceData.deviceName} ({visibleDeviceEntities.length})
-                        {deviceId !== 'no_device' && (
-                          <span className="text-xs text-gray-500 ml-2">({deviceId})</span>
-                        )}
                       </h3>
                       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                         {visibleDeviceEntities.map(entity => (
