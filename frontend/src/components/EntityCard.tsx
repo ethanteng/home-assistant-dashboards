@@ -47,7 +47,7 @@ export function EntityCard({
 
   if (compact) {
     return (
-      <div className="bg-gray-800 rounded-lg p-3 border border-gray-700 pr-12">
+      <div className="bg-gray-800 rounded-lg p-3 border border-gray-700 pr-16">
         <div className="flex items-center justify-between">
           <div className="flex-1 min-w-0">
             <div className="text-sm font-medium text-gray-200 truncate">

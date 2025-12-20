@@ -1,6 +1,6 @@
 // Admin page showing all entities without filtering
 
-import { useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { useEntities } from '../hooks/useEntities';
 import { usePins } from '../hooks/usePins';
 import { EntityCard } from '../components/EntityCard';
@@ -10,6 +10,7 @@ import type { Entity } from '../types';
 export function Admin() {
   const { entities } = useEntities(undefined, true); // includeAll=true
   const { pins, pin, unpin, hide, unhide } = usePins();
+  const [selectedDomain, setSelectedDomain] = useState<string | null>(null);
 
   // Group entities by domain
   const entitiesByDomain = useMemo(() => {
@@ -53,8 +54,15 @@ export function Admin() {
   };
 
   const visibleEntities = useMemo(() => {
-    return entities.filter(e => !pins.hidden.includes(e.entity_id));
-  }, [entities, pins.hidden]);
+    let filtered = entities.filter(e => !pins.hidden.includes(e.entity_id));
+    
+    // Filter by selected domain if one is selected
+    if (selectedDomain) {
+      filtered = filtered.filter(e => e.domain === selectedDomain);
+    }
+    
+    return filtered;
+  }, [entities, pins.hidden, selectedDomain]);
 
   return (
     <div className="min-h-screen bg-gray-900 text-gray-100 p-4 md:p-6">
@@ -82,19 +90,43 @@ export function Admin() {
         {/* Domain Breakdown */}
         {Object.keys(stats.domainCounts).length > 0 && (
           <div className="mb-6">
-            <h2 className="text-xl font-bold mb-3">Entities by Domain</h2>
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-xl font-bold">Entities by Domain</h2>
+              {selectedDomain && (
+                <button
+                  onClick={() => setSelectedDomain(null)}
+                  className="text-sm text-blue-400 hover:text-blue-300"
+                >
+                  Clear filter
+                </button>
+              )}
+            </div>
             <div className="bg-gray-800 rounded-lg p-4 border border-gray-700">
               <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
                 {Object.entries(stats.domainCounts)
                   .sort((a, b) => b[1] - a[1])
-                  .map(([domain, count]) => (
-                    <div key={domain} className="text-center">
-                      <div className="text-lg font-semibold text-gray-100">{count}</div>
-                      <div className="text-xs text-gray-400 truncate" title={domain}>
-                        {domain}
-                      </div>
-                    </div>
-                  ))}
+                  .map(([domain, count]) => {
+                    const isSelected = selectedDomain === domain;
+                    return (
+                      <button
+                        key={domain}
+                        onClick={() => setSelectedDomain(isSelected ? null : domain)}
+                        className={`text-center p-2 rounded transition-colors ${
+                          isSelected
+                            ? 'bg-blue-600 hover:bg-blue-700'
+                            : 'hover:bg-gray-700'
+                        }`}
+                        title={domain}
+                      >
+                        <div className={`text-lg font-semibold ${isSelected ? 'text-white' : 'text-gray-100'}`}>
+                          {count}
+                        </div>
+                        <div className={`text-xs truncate ${isSelected ? 'text-white' : 'text-gray-400'}`}>
+                          {domain}
+                        </div>
+                      </button>
+                    );
+                  })}
               </div>
             </div>
           </div>
@@ -102,7 +134,9 @@ export function Admin() {
 
         {/* All Entities Grid */}
         <div className="mb-8">
-          <h2 className="text-2xl font-bold mb-4">All Entities</h2>
+          <h2 className="text-2xl font-bold mb-4">
+            {selectedDomain ? `Entities: ${selectedDomain}` : 'All Entities'}
+          </h2>
           {visibleEntities.length === 0 ? (
             <div className="bg-gray-800 rounded-lg p-8 border border-gray-700 text-center text-gray-400">
               No entities found
