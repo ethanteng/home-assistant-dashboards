@@ -1,4 +1,6 @@
-// Pin/unpin/hide controls component
+// Pin/unpin/hide controls component with modern toggle buttons
+
+import { PinIcon, PinFilledIcon, EyeIcon, EyeOffIcon } from './icons';
 
 interface PinButtonProps {
   isPinned: boolean;
@@ -24,25 +26,35 @@ export function PinButton({
       <div className="flex gap-1">
         <button
           onClick={isPinned ? onUnpin : onPin}
-          className={`p-1 rounded ${
+          className={`p-1.5 rounded transition-all ${
             isPinned
-              ? 'bg-yellow-600 text-yellow-100'
-              : 'bg-gray-700 text-gray-400 hover:bg-gray-600'
-          } transition-colors`}
+              ? 'bg-yellow-500/20 text-yellow-400 hover:bg-yellow-500/30 hover:scale-110'
+              : 'bg-gray-700/50 text-gray-400 hover:bg-gray-600 hover:text-gray-300'
+          }`}
           title={isPinned ? 'Unpin' : 'Pin'}
+          aria-label={isPinned ? 'Unpin entity' : 'Pin entity'}
         >
-          📌
+          {isPinned ? (
+            <PinFilledIcon size={14} className="text-yellow-400" />
+          ) : (
+            <PinIcon size={14} />
+          )}
         </button>
         <button
           onClick={isHidden ? onUnhide : onHide}
-          className={`p-1 rounded ${
+          className={`p-1.5 rounded transition-all ${
             isHidden
-              ? 'bg-red-600 text-red-100'
-              : 'bg-gray-700 text-gray-400 hover:bg-gray-600'
-          } transition-colors`}
+              ? 'bg-red-500/20 text-red-400 hover:bg-red-500/30 hover:scale-110'
+              : 'bg-gray-700/50 text-gray-400 hover:bg-gray-600 hover:text-gray-300'
+          }`}
           title={isHidden ? 'Unhide' : 'Hide'}
+          aria-label={isHidden ? 'Unhide entity' : 'Hide entity'}
         >
-          {isHidden ? '👁️' : '👁️‍🗨️'}
+          {isHidden ? (
+            <EyeOffIcon size={14} className="text-red-400" />
+          ) : (
+            <EyeIcon size={14} />
+          )}
         </button>
       </div>
     );
@@ -50,37 +62,44 @@ export function PinButton({
 
   return (
     <div className="flex gap-2">
-      {isPinned ? (
-        <button
-          onClick={onUnpin}
-          className="px-3 py-1 bg-yellow-600 hover:bg-yellow-700 text-yellow-100 rounded text-sm transition-colors"
-        >
-          Unpin
-        </button>
-      ) : (
-        <button
-          onClick={onPin}
-          className="px-3 py-1 bg-gray-700 hover:bg-gray-600 text-gray-200 rounded text-sm transition-colors"
-        >
-          Pin
-        </button>
-      )}
-      {isHidden ? (
-        <button
-          onClick={onUnhide}
-          className="px-3 py-1 bg-red-600 hover:bg-red-700 text-red-100 rounded text-sm transition-colors"
-        >
-          Unhide
-        </button>
-      ) : (
-        <button
-          onClick={onHide}
-          className="px-3 py-1 bg-gray-700 hover:bg-gray-600 text-gray-200 rounded text-sm transition-colors"
-        >
-          Hide
-        </button>
-      )}
+      <button
+        onClick={isPinned ? onUnpin : onPin}
+        className={`px-3 py-1.5 rounded text-sm font-medium transition-all ${
+          isPinned
+            ? 'bg-yellow-500/20 text-yellow-400 hover:bg-yellow-500/30'
+            : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
+        }`}
+        title={isPinned ? 'Unpin' : 'Pin'}
+        aria-label={isPinned ? 'Unpin entity' : 'Pin entity'}
+      >
+        <div className="flex items-center gap-1.5">
+          {isPinned ? (
+            <PinFilledIcon size={14} className="text-yellow-400" />
+          ) : (
+            <PinIcon size={14} />
+          )}
+          <span>{isPinned ? 'Unpin' : 'Pin'}</span>
+        </div>
+      </button>
+      <button
+        onClick={isHidden ? onUnhide : onHide}
+        className={`px-3 py-1.5 rounded text-sm font-medium transition-all ${
+          isHidden
+            ? 'bg-red-500/20 text-red-400 hover:bg-red-500/30'
+            : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
+        }`}
+        title={isHidden ? 'Unhide' : 'Hide'}
+        aria-label={isHidden ? 'Unhide entity' : 'Hide entity'}
+      >
+        <div className="flex items-center gap-1.5">
+          {isHidden ? (
+            <EyeOffIcon size={14} className="text-red-400" />
+          ) : (
+            <EyeIcon size={14} />
+          )}
+          <span>{isHidden ? 'Unhide' : 'Hide'}</span>
+        </div>
+      </button>
     </div>
   );
 }
-
