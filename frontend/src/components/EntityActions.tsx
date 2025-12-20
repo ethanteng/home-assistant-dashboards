@@ -1,7 +1,7 @@
 // Component to display and execute Home Assistant services for an entity
 
 import { useState } from 'react';
-import { useServices } from '../hooks/useServices';
+import { useServicesContext } from '../contexts/ServicesContext';
 import { callService } from '../utils/api';
 import type { Entity } from '../types';
 
@@ -34,7 +34,7 @@ const COMMON_SERVICES: Record<string, string[]> = {
 };
 
 export function EntityActions({ entity }: EntityActionsProps) {
-  const { services, loading, error } = useServices(entity.domain);
+  const { services, loading, error } = useServicesContext();
   const [callingService, setCallingService] = useState<string | null>(null);
   const [callError, setCallError] = useState<string | null>(null);
 

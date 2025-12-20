@@ -1,6 +1,7 @@
 // Main App component with routing
 
 import { BrowserRouter, Routes, Route, Link, useLocation } from 'react-router-dom';
+import { ServicesProvider } from './contexts/ServicesContext';
 import { Overview } from './pages/Overview';
 import { Admin } from './pages/Admin';
 
@@ -37,15 +38,17 @@ function Navigation() {
 
 function App() {
   return (
-    <BrowserRouter>
-      <div className="min-h-screen bg-gray-900">
-        <Navigation />
-        <Routes>
-          <Route path="/" element={<Overview />} />
-          <Route path="/admin" element={<Admin />} />
-        </Routes>
-      </div>
-    </BrowserRouter>
+    <ServicesProvider>
+      <BrowserRouter>
+        <div className="min-h-screen bg-gray-900">
+          <Navigation />
+          <Routes>
+            <Route path="/" element={<Overview />} />
+            <Route path="/admin" element={<Admin />} />
+          </Routes>
+        </div>
+      </BrowserRouter>
+    </ServicesProvider>
   );
 }
 

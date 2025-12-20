@@ -30,8 +30,14 @@ export async function getStates(): Promise<HAEntity[]> {
 
 export async function getServices(): Promise<ServicesResponse> {
   try {
+    // Call Home Assistant's /api/services endpoint
     const response = await client.get<any>('/api/services');
     const data = response.data;
+    
+    console.log('[getServices] Response type:', typeof data, 'Is array:', Array.isArray(data));
+    if (Array.isArray(data) && data.length > 0) {
+      console.log('[getServices] First item:', JSON.stringify(data[0]));
+    }
     
     // Handle different response formats
     // Format 1: Array of { domain: string, services: string[] }
@@ -47,6 +53,7 @@ export async function getServices(): Promise<ServicesResponse> {
           });
         }
       });
+      console.log('[getServices] Transformed to', Object.keys(servicesResponse).length, 'domains');
       return servicesResponse;
     }
     
