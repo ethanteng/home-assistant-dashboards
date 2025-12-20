@@ -9,30 +9,6 @@ interface EntityActionsProps {
   entity: Entity;
 }
 
-// Common services by domain - prioritize the most useful ones
-const COMMON_SERVICES: Record<string, string[]> = {
-  light: ['turn_on', 'turn_off', 'toggle'],
-  switch: ['turn_on', 'turn_off', 'toggle'],
-  fan: ['turn_on', 'turn_off', 'toggle'],
-  cover: ['open_cover', 'close_cover', 'stop_cover', 'toggle'],
-  climate: ['set_temperature', 'set_hvac_mode', 'turn_on', 'turn_off'],
-  lock: ['lock', 'unlock'],
-  media_player: ['turn_on', 'turn_off', 'media_play_pause', 'volume_up', 'volume_down'],
-  vacuum: ['start', 'pause', 'stop', 'return_to_base'],
-  camera: ['turn_on', 'turn_off'],
-  input_boolean: ['turn_on', 'turn_off', 'toggle'],
-  input_number: ['set_value'],
-  input_select: ['select_option'],
-  input_text: ['set_value'],
-  scene: ['turn_on'],
-  script: ['turn_on'],
-  automation: ['trigger', 'turn_on', 'turn_off'],
-  button: ['press'],
-  number: ['set_value'],
-  select: ['select_option'],
-  text: ['set_value'],
-};
-
 export function EntityActions({ entity }: EntityActionsProps) {
   const { services, loading, error } = useServicesContext();
   const [callingService, setCallingService] = useState<string | null>(null);
@@ -40,13 +16,6 @@ export function EntityActions({ entity }: EntityActionsProps) {
 
   const domainServices = services[entity.domain] || {};
   const serviceNames = Object.keys(domainServices);
-
-  // Prioritize common services, then show others
-  const commonServicesForDomain = COMMON_SERVICES[entity.domain] || [];
-  const prioritizedServices = [
-    ...commonServicesForDomain.filter(s => serviceNames.includes(s)),
-    ...serviceNames.filter(s => !commonServicesForDomain.includes(s)),
-  ].slice(0, 6); // Limit to 6 most relevant services
 
   const handleServiceCall = async (serviceName: string) => {
     setCallingService(serviceName);
@@ -82,14 +51,10 @@ export function EntityActions({ entity }: EntityActionsProps) {
     return null; // Don't show anything if no services available
   }
 
-  if (prioritizedServices.length === 0) {
-    return null;
-  }
-
   return (
     <div className="mt-2">
-      <div className="flex flex-wrap gap-1.5">
-        {prioritizedServices.map(serviceName => {
+      <div className="flex flex-wrap gap-1.5 max-h-48 overflow-y-auto">
+        {serviceNames.map(serviceName => {
           const isCalling = callingService === serviceName;
           const serviceDef = domainServices[serviceName];
           const description = serviceDef?.description || serviceName.replace(/_/g, ' ');
@@ -99,7 +64,7 @@ export function EntityActions({ entity }: EntityActionsProps) {
               key={serviceName}
               onClick={() => handleServiceCall(serviceName)}
               disabled={isCalling}
-              className={`px-2 py-1 text-xs font-medium rounded transition-colors ${
+              className={`px-2 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap ${
                 isCalling
                   ? 'bg-blue-600/50 text-blue-300 cursor-wait'
                   : 'bg-gray-700 hover:bg-gray-600 text-gray-300'
