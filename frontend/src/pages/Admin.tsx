@@ -11,15 +11,17 @@ export function Admin() {
   const { entities } = useEntities(undefined, true); // includeAll=true
   const { pins, pin, unpin, hide, unhide } = usePins();
   const [selectedDomain, setSelectedDomain] = useState<string | null>(null);
+  const [groupBy, setGroupBy] = useState<'domain' | 'device'>('domain');
 
-  // Group entities by domain
-  const entitiesByDomain = useMemo(() => {
+  // Group entities by device
+  const entitiesByDevice = useMemo(() => {
     const grouped: Record<string, Entity[]> = {};
     entities.forEach(entity => {
-      if (!grouped[entity.domain]) {
-        grouped[entity.domain] = [];
+      const deviceId = entity.attributes?.device_id || 'no_device';
+      if (!grouped[deviceId]) {
+        grouped[deviceId] = [];
       }
-      grouped[entity.domain].push(entity);
+      grouped[deviceId].push(entity);
     });
     return grouped;
   }, [entities]);
@@ -132,56 +134,97 @@ export function Admin() {
           </div>
         )}
 
-        {/* All Entities Grid */}
-        <div className="mb-8">
-          <h2 className="text-2xl font-bold mb-4">
-            {selectedDomain ? `Entities: ${selectedDomain}` : 'All Entities'}
-          </h2>
-          {visibleEntities.length === 0 ? (
-            <div className="bg-gray-800 rounded-lg p-8 border border-gray-700 text-center text-gray-400">
-              No entities found
+        {/* Group Toggle */}
+        <div className="mb-6">
+          <div className="flex items-center gap-4">
+            <span className="text-sm text-gray-400">Group by:</span>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setGroupBy('domain')}
+                className={`px-4 py-2 rounded transition-colors ${
+                  groupBy === 'domain'
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
+                }`}
+              >
+                Domain
+              </button>
+              <button
+                onClick={() => setGroupBy('device')}
+                className={`px-4 py-2 rounded transition-colors ${
+                  groupBy === 'device'
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
+                }`}
+              >
+                Device
+              </button>
             </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {visibleEntities.map(entity => (
-                <div key={entity.entity_id} className="relative">
-                  <EntityCard entity={entity} compact />
-                  <div className="absolute top-1 right-1 z-10">
-                    <PinButton
-                      isPinned={pins.pinned.includes(entity.entity_id)}
-                      isHidden={pins.hidden.includes(entity.entity_id)}
-                      onPin={() => handlePin(entity.entity_id)}
-                      onUnpin={() => handlePin(entity.entity_id)}
-                      onHide={() => handleHide(entity.entity_id)}
-                      onUnhide={() => handleHide(entity.entity_id)}
-                      compact
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+          </div>
         </div>
 
-        {/* Grouped by Domain (Optional - Collapsible sections) */}
-        {Object.keys(entitiesByDomain).length > 0 && (
+        {/* Grouped Entities */}
+        {groupBy === 'domain' ? (
           <div className="mb-8">
-            <h2 className="text-2xl font-bold mb-4">Entities by Domain</h2>
-            {Object.entries(entitiesByDomain)
-              .sort((a, b) => a[0].localeCompare(b[0]))
-              .map(([domain, domainEntities]) => {
-                const visibleDomainEntities = domainEntities.filter(
+            <h2 className="text-2xl font-bold mb-4">
+              {selectedDomain ? `Entities: ${selectedDomain}` : 'All Entities'}
+            </h2>
+            {visibleEntities.length === 0 ? (
+              <div className="bg-gray-800 rounded-lg p-8 border border-gray-700 text-center text-gray-400">
+                No entities found
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {visibleEntities.map(entity => (
+                  <div key={entity.entity_id} className="relative">
+                    <EntityCard entity={entity} compact />
+                    <div className="absolute top-1 right-1 z-10">
+                      <PinButton
+                        isPinned={pins.pinned.includes(entity.entity_id)}
+                        isHidden={pins.hidden.includes(entity.entity_id)}
+                        onPin={() => handlePin(entity.entity_id)}
+                        onUnpin={() => handlePin(entity.entity_id)}
+                        onHide={() => handleHide(entity.entity_id)}
+                        onUnhide={() => handleHide(entity.entity_id)}
+                        compact
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="mb-8">
+            <h2 className="text-2xl font-bold mb-4">Entities by Device</h2>
+            {Object.entries(entitiesByDevice)
+              .sort((a, b) => {
+                // Sort "no_device" to the end
+                if (a[0] === 'no_device') return 1;
+                if (b[0] === 'no_device') return -1;
+                return a[0].localeCompare(b[0]);
+              })
+              .map(([deviceId, deviceEntities]) => {
+                const visibleDeviceEntities = deviceEntities.filter(
                   e => !pins.hidden.includes(e.entity_id)
                 );
-                if (visibleDomainEntities.length === 0) return null;
+                if (visibleDeviceEntities.length === 0) return null;
+
+                // Try to get device name from first entity (if available)
+                const deviceName = deviceEntities[0]?.attributes?.device_name || 
+                                 deviceEntities[0]?.attributes?.device?.name || 
+                                 deviceId;
 
                 return (
-                  <div key={domain} className="mb-6">
+                  <div key={deviceId} className="mb-6">
                     <h3 className="text-lg font-semibold mb-3 text-gray-300">
-                      {domain} ({visibleDomainEntities.length})
+                      {deviceId === 'no_device' ? 'No Device' : deviceName} ({visibleDeviceEntities.length})
+                      {deviceId !== 'no_device' && (
+                        <span className="text-xs text-gray-500 ml-2">({deviceId})</span>
+                      )}
                     </h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {visibleDomainEntities.map(entity => (
+                      {visibleDeviceEntities.map(entity => (
                         <div key={entity.entity_id} className="relative">
                           <EntityCard entity={entity} compact />
                           <div className="absolute top-1 right-1 z-10">
