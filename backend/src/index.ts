@@ -37,6 +37,11 @@ app.use('/api/pins', pinsRoutes);
 app.use('/api/camera', cameraRoutes); // Existing routes for backward compatibility
 app.use('/api/cameras', cameraRoutes); // New routes: /api/cameras/:id/snapshot and /api/cameras/:id/stream
 
+// 404 handler for API routes
+app.use('/api/*', (req, res) => {
+  res.status(404).json({ error: `Cannot ${req.method} ${req.path}` });
+});
+
 // Serve static frontend in production
 if (process.env.NODE_ENV === 'production') {
   const frontendPath = path.join(__dirname, '../frontend/dist');

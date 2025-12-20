@@ -30,9 +30,9 @@ router.get('/snapshot/:entityId', async (req, res) => {
   }
 });
 
-// New snapshot endpoint: GET /snapshot/:id (mounted at /api/cameras)
+// New snapshot endpoint: GET /:id/snapshot (mounted at /api/cameras)
 // Returns a single JPEG frame, terminates after first frame
-router.get('/snapshot/:id', async (req, res) => {
+router.get('/:id/snapshot', async (req, res) => {
   try {
     const { id } = req.params;
     
@@ -60,6 +60,8 @@ router.get('/snapshot/:id', async (req, res) => {
     // Set headers for single JPEG frame
     res.setHeader('Content-Type', 'image/jpeg');
     res.setHeader('Cache-Control', 'no-store');
+    // Allow images to be displayed in any context (fix CSP issues)
+    res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data: blob:; script-src 'none'; style-src 'none';");
     
     // Pipe the stream directly - ?time=now should return a single frame
     // Terminate connection after first frame by destroying the stream when done
@@ -95,9 +97,9 @@ router.get('/snapshot/:id', async (req, res) => {
   }
 });
 
-// New stream endpoint: GET /stream/:id (mounted at /api/cameras)
+// New stream endpoint: GET /:id/stream (mounted at /api/cameras)
 // Returns MJPEG live stream, pipes directly to client
-router.get('/stream/:id', async (req, res) => {
+router.get('/:id/stream', async (req, res) => {
   try {
     const { id } = req.params;
     
@@ -128,16 +130,13 @@ router.get('/stream/:id', async (req, res) => {
       res.setHeader('Content-Type', contentType);
     }
     
-    // Preserve boundary header if present (for multipart/x-mixed-replace)
-    const contentTypeHeader = response.headers['content-type'];
-    if (contentTypeHeader) {
-      res.setHeader('Content-Type', contentTypeHeader);
-    }
-    
     // Copy other relevant headers
     if (response.headers['cache-control']) {
       res.setHeader('Cache-Control', response.headers['cache-control']);
     }
+    
+    // Set CSP headers to allow streaming content
+    res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data: blob:; script-src 'none'; style-src 'none';");
     
     // Pipe the stream directly to client
     response.data.pipe(res);
