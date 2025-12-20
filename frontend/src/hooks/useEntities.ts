@@ -6,14 +6,14 @@ import type { Entity } from '../types';
 
 const POLL_INTERVAL = 3000; // 3 seconds
 
-export function useEntities(domains?: string) {
+export function useEntities(domains?: string, includeAll?: boolean) {
   const [entities, setEntities] = useState<Entity[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const fetchEntities = useCallback(async () => {
     try {
-      const data = await getEntities({ domains });
+      const data = await getEntities({ domains, include_all: includeAll });
       setEntities(data);
       setError(null);
     } catch (err: any) {
@@ -22,7 +22,7 @@ export function useEntities(domains?: string) {
     } finally {
       setLoading(false);
     }
-  }, [domains]);
+  }, [domains, includeAll]);
 
   useEffect(() => {
     fetchEntities();

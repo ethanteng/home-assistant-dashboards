@@ -5,6 +5,7 @@ import { Overview } from './pages/Overview';
 import { Security } from './pages/Security';
 import { Cameras } from './pages/Cameras';
 import { Announcements } from './pages/Announcements';
+import { Admin } from './pages/Admin';
 
 function Navigation() {
   const location = useLocation();
@@ -14,6 +15,7 @@ function Navigation() {
     { path: '/security', label: 'Security' },
     { path: '/cameras', label: 'Cameras' },
     { path: '/announcements', label: 'Announcements' },
+    { path: '/admin', label: 'Admin' },
   ];
 
   return (
@@ -49,6 +51,7 @@ function App() {
           <Route path="/security" element={<Security />} />
           <Route path="/cameras" element={<Cameras />} />
           <Route path="/announcements" element={<Announcements />} />
+          <Route path="/admin" element={<Admin />} />
         </Routes>
       </div>
     </BrowserRouter>
