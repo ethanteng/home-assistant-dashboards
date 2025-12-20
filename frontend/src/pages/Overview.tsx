@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { useEntities } from '../hooks/useEntities';
 import { usePins } from '../hooks/usePins';
 import { EntityCard } from '../components/EntityCard';
+import { EntityActions } from '../components/EntityActions';
 import type { Entity } from '../types';
 
 // Import device grouping functions from Admin page
@@ -315,7 +316,10 @@ export function Overview() {
                     </h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                       {deviceData.entities.map(entity => (
-                        <EntityCard key={entity.entity_id} entity={entity} compact />
+                        <div key={entity.entity_id} className="space-y-2">
+                          <EntityCard entity={entity} compact />
+                          <EntityActions entity={entity} />
+                        </div>
                       ))}
                     </div>
                   </div>
