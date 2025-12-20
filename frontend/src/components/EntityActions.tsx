@@ -41,11 +41,6 @@ export function EntityActions({ entity }: EntityActionsProps) {
   const domainServices = services[entity.domain] || {};
   const serviceNames = Object.keys(domainServices);
 
-  // Debug logging
-  if (import.meta.env.DEV) {
-    console.log(`[EntityActions] Entity: ${entity.entity_id}, Domain: ${entity.domain}, Services:`, domainServices, 'ServiceNames:', serviceNames);
-  }
-
   // Prioritize common services, then show others
   const commonServicesForDomain = COMMON_SERVICES[entity.domain] || [];
   const prioritizedServices = [
@@ -80,17 +75,11 @@ export function EntityActions({ entity }: EntityActionsProps) {
   }
 
   if (error) {
-    if (import.meta.env.DEV) {
-      return <div className="text-xs text-red-400 mt-2">Error: {error}</div>;
-    }
-    return null;
+    return null; // Silently fail in production
   }
 
   if (serviceNames.length === 0) {
-    if (import.meta.env.DEV) {
-      return <div className="text-xs text-gray-500 mt-2">No services for {entity.domain}</div>;
-    }
-    return null;
+    return null; // Don't show anything if no services available
   }
 
   if (prioritizedServices.length === 0) {
