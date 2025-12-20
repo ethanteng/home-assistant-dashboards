@@ -80,7 +80,7 @@ export function CameraTile({ entity }: CameraTileProps) {
       
       <div className="mt-3">
         <a
-          href={`/api/cameras/${entity.entity_id}/snapshot`}
+          href={`/api/cameras/${entity.entity_id}/snapshot?t=${Date.now()}`}
           target="_blank"
           rel="noopener noreferrer"
           className="block w-full text-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors"

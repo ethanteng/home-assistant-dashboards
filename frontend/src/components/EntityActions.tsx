@@ -57,7 +57,7 @@ export function EntityActions({ entity }: EntityActionsProps) {
       <div className="mt-2">
         <div className="flex flex-wrap gap-1.5">
           <a
-            href={snapshotUrl}
+            href={`${snapshotUrl}?t=${Date.now()}`}
             target="_blank"
             rel="noopener noreferrer"
             className="px-2 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap bg-gray-700 hover:bg-gray-600 text-gray-300"

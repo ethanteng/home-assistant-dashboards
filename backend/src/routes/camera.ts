@@ -47,8 +47,9 @@ router.get('/:id/snapshot', async (req, res) => {
       return res.status(500).json({ error: 'HA_TOKEN not configured' });
     }
     
-    // Proxy request to Home Assistant camera_proxy with time=now (cache-busting only)
-    const haUrl = `${HA_BASE_URL}/api/camera_proxy/${id}?time=now`;
+    // Proxy request to Home Assistant camera_proxy with cache-busting query param
+    // Use Date.now() to ensure every request gets a fresh frame
+    const haUrl = `${HA_BASE_URL}/api/camera_proxy/${id}?time=${Date.now()}`;
     
     const response = await axios.get(haUrl, {
       headers: {
