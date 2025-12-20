@@ -21,43 +21,15 @@ export function EntityCard({
   isHidden = false,
   compact = false,
 }: EntityCardProps) {
-  const getStateColor = () => {
-    const state = entity.state.toLowerCase();
-    
-    if (entity.domain === 'alarm_control_panel') {
-      if (state === 'armed_home' || state === 'armed_away') return 'bg-red-600';
-      if (state === 'disarmed') return 'bg-green-600';
-      return 'bg-yellow-600';
-    }
-    
-    if (entity.domain === 'binary_sensor') {
-      if (state === 'on') return 'bg-red-500';
-      return 'bg-green-500';
-    }
-    
-    return 'bg-gray-600';
-  };
-
-  const getStateText = () => {
-    if (entity.domain === 'alarm_control_panel') {
-      return entity.state.replace('_', ' ').toUpperCase();
-    }
-    return entity.state;
-  };
-
   if (compact) {
     return (
       <div className="bg-gray-800 rounded-lg p-3 border border-gray-700 pr-16">
-        <div className="flex items-center justify-between">
-          <div className="flex-1 min-w-0">
-            <div className="text-sm font-medium text-gray-200 truncate">
-              {entity.name}
-            </div>
-            <div className="text-xs text-gray-400 mt-1">{entity.domain}</div>
+        <div className="flex-1 min-w-0">
+          <div className="text-sm font-medium text-gray-200 truncate">
+            {entity.name}
           </div>
-          <div className={`ml-3 px-2 py-1 rounded text-xs font-medium ${getStateColor()} text-white shrink-0`}>
-            {getStateText()}
-          </div>
+          <div className="text-xs text-gray-400 mt-1">{entity.domain}</div>
+          <div className="text-xs text-gray-500 mt-0.5 truncate">{entity.entity_id}</div>
         </div>
       </div>
     );
@@ -71,6 +43,7 @@ export function EntityCard({
             {entity.name}
           </h3>
           <p className="text-sm text-gray-400 mt-1">{entity.domain}</p>
+          <p className="text-xs text-gray-500 mt-0.5 truncate">{entity.entity_id}</p>
         </div>
         {(onPin || onUnpin || onHide) && (
           <div className="flex gap-2 ml-2">
@@ -110,9 +83,6 @@ export function EntityCard({
             )}
           </div>
         )}
-      </div>
-      <div className={`inline-block px-4 py-2 rounded-lg text-sm font-medium ${getStateColor()} text-white`}>
-        {getStateText()}
       </div>
     </div>
   );

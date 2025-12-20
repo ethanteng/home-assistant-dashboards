@@ -168,25 +168,26 @@ function groupEntitiesByName(entities: Entity[]): Record<string, { entities: Ent
 export function Admin() {
   const { entities } = useEntities(undefined, true); // includeAll=true
   const { pins, pin, unpin, hide, unhide } = usePins();
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [selectedDevice, setSelectedDevice] = useState<string | null>(null);
   const [selectedDomain, setSelectedDomain] = useState<string | null>(null);
-  const [groupBy, setGroupBy] = useState<'domain' | 'device'>('domain');
 
   // Group entities by intelligent name parsing
   const entitiesByDevice = useMemo(() => {
     return groupEntitiesByName(entities);
   }, [entities]);
 
-  // Calculate statistics
-  const stats = useMemo(() => {
-    const domainCounts: Record<string, number> = {};
+  // Get unique devices and domains for filters
+  const availableDevices = useMemo(() => {
+    return Object.keys(entitiesByDevice).sort();
+  }, [entitiesByDevice]);
+
+  const availableDomains = useMemo(() => {
+    const domains = new Set<string>();
     entities.forEach(entity => {
-      domainCounts[entity.domain] = (domainCounts[entity.domain] || 0) + 1;
+      domains.add(entity.domain);
     });
-    return {
-      total: entities.length,
-      domains: Object.keys(domainCounts).length,
-      domainCounts,
-    };
+    return Array.from(domains).sort();
   }, [entities]);
 
   const handlePin = async (entityId: string) => {
@@ -205,193 +206,174 @@ export function Admin() {
     }
   };
 
-  const visibleEntities = useMemo(() => {
-    let filtered = entities.filter(e => !pins.hidden.includes(e.entity_id));
+  // Filter entities by device, domain, and search query
+  const filteredEntitiesByDevice = useMemo(() => {
+    let filtered = { ...entitiesByDevice };
     
-    // Filter by selected domain if one is selected
-    if (selectedDomain) {
-      filtered = filtered.filter(e => e.domain === selectedDomain);
+    // Filter by selected device
+    if (selectedDevice) {
+      const deviceKey = selectedDevice.toLowerCase().replace(/\s+/g, '_');
+      if (filtered[deviceKey]) {
+        filtered = { [deviceKey]: filtered[deviceKey] };
+      } else {
+        filtered = {};
+      }
     }
     
+    // Filter by selected domain and search query
+    Object.keys(filtered).forEach(deviceKey => {
+      filtered[deviceKey] = {
+        ...filtered[deviceKey],
+        entities: filtered[deviceKey].entities.filter(entity => {
+          // Filter out hidden entities
+          if (pins.hidden.includes(entity.entity_id)) return false;
+          
+          // Filter by domain
+          if (selectedDomain && entity.domain !== selectedDomain) return false;
+          
+          // Filter by search query
+          if (searchQuery) {
+            const query = searchQuery.toLowerCase();
+            const matchesName = entity.name.toLowerCase().includes(query);
+            const matchesEntityId = entity.entity_id.toLowerCase().includes(query);
+            const matchesDomain = entity.domain.toLowerCase().includes(query);
+            const matchesDeviceName = filtered[deviceKey].deviceName.toLowerCase().includes(query);
+            if (!matchesName && !matchesEntityId && !matchesDomain && !matchesDeviceName) {
+              return false;
+            }
+          }
+          
+          return true;
+        }),
+      };
+    });
+    
+    // Remove devices with no visible entities
+    Object.keys(filtered).forEach(deviceKey => {
+      if (filtered[deviceKey].entities.length === 0) {
+        delete filtered[deviceKey];
+      }
+    });
+    
     return filtered;
-  }, [entities, pins.hidden, selectedDomain]);
+  }, [entitiesByDevice, selectedDevice, selectedDomain, searchQuery, pins.hidden]);
 
   return (
     <div className="min-h-screen bg-gray-900 text-gray-100 p-4 md:p-6">
       <div className="max-w-7xl mx-auto">
-        <h1 className="text-3xl md:text-4xl font-bold mb-6">Admin - All Entities</h1>
+        <h1 className="text-3xl md:text-4xl font-bold mb-6">Admin - Devices</h1>
 
-        {/* Statistics */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-          <div className="bg-gray-800 rounded-lg p-4 border border-gray-700">
-            <div className="text-sm text-gray-400 mb-1">Total Entities</div>
-            <div className="text-2xl font-bold text-gray-100">{stats.total}</div>
+        {/* Search and Filters */}
+        <div className="mb-6 space-y-4">
+          {/* Search */}
+          <div>
+            <input
+              type="text"
+              placeholder="Search entities by name, entity_id, domain, or device..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
           </div>
-          
-          <div className="bg-gray-800 rounded-lg p-4 border border-gray-700">
-            <div className="text-sm text-gray-400 mb-1">Domains</div>
-            <div className="text-2xl font-bold text-gray-100">{stats.domains}</div>
-          </div>
-          
-          <div className="bg-gray-800 rounded-lg p-4 border border-gray-700">
-            <div className="text-sm text-gray-400 mb-1">Visible Entities</div>
-            <div className="text-2xl font-bold text-gray-100">{visibleEntities.length}</div>
-          </div>
-        </div>
 
-        {/* Domain Breakdown */}
-        {Object.keys(stats.domainCounts).length > 0 && (
-          <div className="mb-6">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="text-xl font-bold">Entities by Domain</h2>
-              {selectedDomain && (
-                <button
-                  onClick={() => setSelectedDomain(null)}
-                  className="text-sm text-blue-400 hover:text-blue-300"
-                >
-                  Clear filter
-                </button>
-              )}
+          {/* Filters */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Device Filter */}
+            <div>
+              <label className="block text-sm text-gray-400 mb-2">Filter by Device</label>
+              <select
+                value={selectedDevice || ''}
+                onChange={(e) => setSelectedDevice(e.target.value || null)}
+                className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="">All Devices</option>
+                {availableDevices.map(deviceKey => {
+                  const deviceData = entitiesByDevice[deviceKey];
+                  return (
+                    <option key={deviceKey} value={deviceData.deviceName}>
+                      {deviceData.deviceName} ({deviceData.entities.length})
+                    </option>
+                  );
+                })}
+              </select>
             </div>
-            <div className="bg-gray-800 rounded-lg p-4 border border-gray-700">
-              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
-                {Object.entries(stats.domainCounts)
-                  .sort((a, b) => b[1] - a[1])
-                  .map(([domain, count]) => {
-                    const isSelected = selectedDomain === domain;
-                    return (
-                      <button
-                        key={domain}
-                        onClick={() => setSelectedDomain(isSelected ? null : domain)}
-                        className={`text-center p-2 rounded transition-colors ${
-                          isSelected
-                            ? 'bg-blue-600 hover:bg-blue-700'
-                            : 'hover:bg-gray-700'
-                        }`}
-                        title={domain}
-                      >
-                        <div className={`text-lg font-semibold ${isSelected ? 'text-white' : 'text-gray-100'}`}>
-                          {count}
-                        </div>
-                        <div className={`text-xs truncate ${isSelected ? 'text-white' : 'text-gray-400'}`}>
-                          {domain}
-                        </div>
-                      </button>
-                    );
-                  })}
-              </div>
+
+            {/* Domain Filter */}
+            <div>
+              <label className="block text-sm text-gray-400 mb-2">Filter by Domain</label>
+              <select
+                value={selectedDomain || ''}
+                onChange={(e) => setSelectedDomain(e.target.value || null)}
+                className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="">All Domains</option>
+                {availableDomains.map(domain => (
+                  <option key={domain} value={domain}>
+                    {domain}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
-        )}
 
-        {/* Group Toggle */}
-        <div className="mb-6">
-          <div className="flex items-center gap-4">
-            <span className="text-sm text-gray-400">Group by:</span>
-            <div className="flex gap-2">
+          {/* Clear Filters */}
+          {(selectedDevice || selectedDomain || searchQuery) && (
+            <div>
               <button
-                onClick={() => setGroupBy('domain')}
-                className={`px-4 py-2 rounded transition-colors ${
-                  groupBy === 'domain'
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
-                }`}
+                onClick={() => {
+                  setSelectedDevice(null);
+                  setSelectedDomain(null);
+                  setSearchQuery('');
+                }}
+                className="text-sm text-blue-400 hover:text-blue-300"
               >
-                Domain
-              </button>
-              <button
-                onClick={() => setGroupBy('device')}
-                className={`px-4 py-2 rounded transition-colors ${
-                  groupBy === 'device'
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
-                }`}
-              >
-                Device
+                Clear all filters
               </button>
             </div>
-          </div>
+          )}
         </div>
 
-        {/* Grouped Entities */}
-        {groupBy === 'domain' ? (
-          <div className="mb-8">
-            <h2 className="text-2xl font-bold mb-4">
-              {selectedDomain ? `Entities: ${selectedDomain}` : 'All Entities'}
-            </h2>
-            {visibleEntities.length === 0 ? (
-              <div className="bg-gray-800 rounded-lg p-8 border border-gray-700 text-center text-gray-400">
-                No entities found
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {visibleEntities.map(entity => (
-                  <div key={entity.entity_id} className="relative">
-                    <EntityCard entity={entity} compact />
-                    <div className="absolute top-1 right-1 z-10">
-                      <PinButton
-                        isPinned={pins.pinned.includes(entity.entity_id)}
-                        isHidden={pins.hidden.includes(entity.entity_id)}
-                        onPin={() => handlePin(entity.entity_id)}
-                        onUnpin={() => handlePin(entity.entity_id)}
-                        onHide={() => handleHide(entity.entity_id)}
-                        onUnhide={() => handleHide(entity.entity_id)}
-                        compact
-                      />
+        {/* Devices */}
+        <div className="mb-8">
+          {Object.keys(filteredEntitiesByDevice).length === 0 ? (
+            <div className="bg-gray-800 rounded-lg p-8 border border-gray-700 text-center text-gray-400">
+              No devices found
+            </div>
+          ) : (
+            Object.entries(filteredEntitiesByDevice)
+              .sort((a, b) => {
+                // Sort by device name alphabetically
+                return a[1].deviceName.localeCompare(b[1].deviceName);
+              })
+              .map(([deviceKey, deviceData]) => {
+                return (
+                  <div key={deviceKey} className="mb-6">
+                    <h3 className="text-lg font-semibold mb-3 text-gray-300">
+                      {deviceData.deviceName} ({deviceData.entities.length})
+                    </h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {deviceData.entities.map(entity => (
+                        <div key={entity.entity_id} className="relative">
+                          <EntityCard entity={entity} compact />
+                          <div className="absolute top-1 right-1 z-10">
+                            <PinButton
+                              isPinned={pins.pinned.includes(entity.entity_id)}
+                              isHidden={pins.hidden.includes(entity.entity_id)}
+                              onPin={() => handlePin(entity.entity_id)}
+                              onUnpin={() => handlePin(entity.entity_id)}
+                              onHide={() => handleHide(entity.entity_id)}
+                              onUnhide={() => handleHide(entity.entity_id)}
+                              compact
+                            />
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
-                ))}
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="mb-8">
-            <h2 className="text-2xl font-bold mb-4">Entities by Device</h2>
-            {Object.keys(entitiesByDevice).length === 0 ? (
-              <div className="bg-gray-800 rounded-lg p-8 border border-gray-700 text-center text-gray-400">
-                No entities found
-              </div>
-            ) : (
-              Object.entries(entitiesByDevice)
-                .sort((a, b) => {
-                  // Sort by device name alphabetically
-                  return a[1].deviceName.localeCompare(b[1].deviceName);
-                })
-                .map(([deviceKey, deviceData]) => {
-                  const visibleDeviceEntities = deviceData.entities.filter(
-                    e => !pins.hidden.includes(e.entity_id)
-                  );
-                  if (visibleDeviceEntities.length === 0) return null;
-
-                  return (
-                    <div key={deviceKey} className="mb-6">
-                      <h3 className="text-lg font-semibold mb-3 text-gray-300">
-                        {deviceData.deviceName} ({visibleDeviceEntities.length})
-                      </h3>
-                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {visibleDeviceEntities.map(entity => (
-                          <div key={entity.entity_id} className="relative">
-                            <EntityCard entity={entity} compact />
-                            <div className="absolute top-1 right-1 z-10">
-                              <PinButton
-                                isPinned={pins.pinned.includes(entity.entity_id)}
-                                isHidden={pins.hidden.includes(entity.entity_id)}
-                                onPin={() => handlePin(entity.entity_id)}
-                                onUnpin={() => handlePin(entity.entity_id)}
-                                onHide={() => handleHide(entity.entity_id)}
-                                onUnhide={() => handleHide(entity.entity_id)}
-                                compact
-                              />
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })
-            )}
-          </div>
-        )}
+                );
+              })
+          )}
+        </div>
       </div>
     </div>
   );
