@@ -127,6 +127,33 @@ npm run build   # Build for production
 npm run preview # Preview production build
 ```
 
-## License
+# How you operate it going forward
 
-ISC
+### Start / stop the whole stack
+
+```bash
+sudo systemctl start home-assistant-dashboards
+sudo systemctl stop home-assistant-dashboards
+```
+
+### Restart after config changes
+
+```bash
+sudo systemctl restart home-assistant-dashboards
+```
+
+### Update code + redeploy
+
+```bash
+cd ~/home-assistant-dashboards
+git pull
+docker compose build
+sudo systemctl restart home-assistant-dashboards
+```
+
+### Logs (actual useful ones)
+
+```bash
+journalctl -u home-assistant-dashboards -f
+docker logs -f bella-vista-dashboard-backend
+```
