@@ -42,7 +42,7 @@ export function EntityActions({ entity }: EntityActionsProps) {
   const serviceNames = Object.keys(domainServices);
 
   // Debug logging
-  if (process.env.NODE_ENV === 'development') {
+  if (import.meta.env.DEV) {
     console.log(`[EntityActions] Entity: ${entity.entity_id}, Domain: ${entity.domain}, Services:`, domainServices, 'ServiceNames:', serviceNames);
   }
 
@@ -80,14 +80,14 @@ export function EntityActions({ entity }: EntityActionsProps) {
   }
 
   if (error) {
-    if (process.env.NODE_ENV === 'development') {
+    if (import.meta.env.DEV) {
       return <div className="text-xs text-red-400 mt-2">Error: {error}</div>;
     }
     return null;
   }
 
   if (serviceNames.length === 0) {
-    if (process.env.NODE_ENV === 'development') {
+    if (import.meta.env.DEV) {
       return <div className="text-xs text-gray-500 mt-2">No services for {entity.domain}</div>;
     }
     return null;
