@@ -30,23 +30,53 @@ export async function getStates(): Promise<HAEntity[]> {
 
 export async function getServices(): Promise<ServicesResponse> {
   try {
-    // Home Assistant /api/services returns an array of { domain: string, services: string[] }
-    const response = await client.get<Array<{ domain: string; services: string[] }>>('/api/services');
+    const response = await client.get<any>('/api/services');
+    const data = response.data;
     
-    // Transform array format to our ServicesResponse format
-    const servicesResponse: ServicesResponse = {};
-    response.data.forEach(({ domain, services }) => {
-      servicesResponse[domain] = {};
-      services.forEach(service => {
-        servicesResponse[domain][service] = {
-          description: service.replace(/_/g, ' '),
-        };
+    // Handle different response formats
+    // Format 1: Array of { domain: string, services: string[] }
+    if (Array.isArray(data)) {
+      const servicesResponse: ServicesResponse = {};
+      data.forEach(({ domain, services }: { domain: string; services: string[] }) => {
+        if (domain && Array.isArray(services)) {
+          servicesResponse[domain] = {};
+          services.forEach(service => {
+            servicesResponse[domain][service] = {
+              description: service.replace(/_/g, ' '),
+            };
+          });
+        }
       });
-    });
+      return servicesResponse;
+    }
     
-    return servicesResponse;
-  } catch (error) {
+    // Format 2: Object with domain keys, each containing service objects
+    // { "light": { "turn_on": {...}, "turn_off": {...} } }
+    if (typeof data === 'object' && data !== null) {
+      const servicesResponse: ServicesResponse = {};
+      for (const [domain, services] of Object.entries(data)) {
+        if (typeof services === 'object' && services !== null) {
+          servicesResponse[domain] = {};
+          for (const [serviceName, serviceDef] of Object.entries(services as Record<string, any>)) {
+            servicesResponse[domain][serviceName] = {
+              description: serviceDef?.description || serviceName.replace(/_/g, ' '),
+              fields: serviceDef?.fields,
+            };
+          }
+        }
+      }
+      return servicesResponse;
+    }
+    
+    // If we get here, the format is unexpected
+    console.error('Unexpected services response format:', typeof data, data);
+    throw new Error('Unexpected services response format from Home Assistant');
+  } catch (error: any) {
     console.error('Error fetching services from Home Assistant:', error);
+    if (error.response) {
+      console.error('Response status:', error.response.status);
+      console.error('Response data:', error.response.data);
+    }
     throw new Error('Failed to fetch services from Home Assistant');
   }
 }
