@@ -109,8 +109,19 @@ export async function unhideEntity(entityId: string): Promise<PinsData> {
   });
 }
 
+// Legacy camera snapshot URL (backward compatibility)
 export function getCameraSnapshotUrl(entityId: string): string {
   return `${API_BASE}/camera/snapshot/${entityId}`;
+}
+
+// New camera snapshot URL: returns single JPEG frame
+export function getCameraSnapshotUrlNew(entityId: string): string {
+  return `${API_BASE}/cameras/${entityId}/snapshot`;
+}
+
+// Camera stream URL: returns MJPEG live stream
+export function getCameraStreamUrl(entityId: string): string {
+  return `${API_BASE}/cameras/${entityId}/stream`;
 }
 
 export async function getDevices(): Promise<any[]> {

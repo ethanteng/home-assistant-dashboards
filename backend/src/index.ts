@@ -34,7 +34,8 @@ app.use('/api/health', healthRoutes);
 app.use('/api/discover', discoverRoutes);
 app.use('/api/service', serviceRoutes);
 app.use('/api/pins', pinsRoutes);
-app.use('/api/camera', cameraRoutes);
+app.use('/api/camera', cameraRoutes); // Existing routes for backward compatibility
+app.use('/api/cameras', cameraRoutes); // New routes: /api/cameras/:id/snapshot and /api/cameras/:id/stream
 
 // Serve static frontend in production
 if (process.env.NODE_ENV === 'production') {

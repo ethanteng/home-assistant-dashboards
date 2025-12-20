@@ -1,7 +1,7 @@
 // Camera snapshot display component
 
 import { useState } from 'react';
-import { getCameraSnapshotUrl } from '../utils/api';
+import { getCameraSnapshotUrlNew, getCameraStreamUrl } from '../utils/api';
 import type { Entity } from '../types';
 
 interface CameraTileProps {
@@ -11,12 +11,15 @@ interface CameraTileProps {
 export function CameraTile({ entity }: CameraTileProps) {
   const [imageError, setImageError] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [isStreaming, setIsStreaming] = useState(false);
 
-  const imageUrl = getCameraSnapshotUrl(entity.entity_id);
+  const snapshotUrl = getCameraSnapshotUrlNew(entity.entity_id);
+  const streamUrl = getCameraStreamUrl(entity.entity_id);
   const timestamp = Date.now();
 
   const handleRefresh = () => {
     setImageError(false);
+    setIsStreaming(false);
     setRefreshKey(prev => prev + 1);
   };
 
@@ -24,16 +27,36 @@ export function CameraTile({ entity }: CameraTileProps) {
     setImageError(true);
   };
 
+  const toggleStream = () => {
+    setIsStreaming(!isStreaming);
+    setImageError(false);
+    if (!isStreaming) {
+      setRefreshKey(prev => prev + 1);
+    }
+  };
+
   return (
     <div className="bg-gray-800 rounded-lg p-4 border border-gray-700">
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-lg font-semibold text-gray-100">{entity.name}</h3>
-        <button
-          onClick={handleRefresh}
-          className="px-3 py-1 bg-gray-700 hover:bg-gray-600 text-gray-200 rounded text-sm transition-colors"
-        >
-          Refresh
-        </button>
+        <div className="flex gap-2">
+          <button
+            onClick={toggleStream}
+            className={`px-3 py-1 rounded text-sm transition-colors ${
+              isStreaming
+                ? 'bg-green-600 hover:bg-green-700 text-white'
+                : 'bg-gray-700 hover:bg-gray-600 text-gray-200'
+            }`}
+          >
+            {isStreaming ? 'Stop Stream' : 'Live Stream'}
+          </button>
+          <button
+            onClick={handleRefresh}
+            className="px-3 py-1 bg-gray-700 hover:bg-gray-600 text-gray-200 rounded text-sm transition-colors"
+          >
+            Refresh
+          </button>
+        </div>
       </div>
       
       <div className="relative bg-black rounded-lg overflow-hidden aspect-video">
@@ -47,7 +70,7 @@ export function CameraTile({ entity }: CameraTileProps) {
         ) : (
           <img
             key={`${entity.entity_id}-${refreshKey}-${timestamp}`}
-            src={`${imageUrl}?t=${timestamp}`}
+            src={isStreaming ? `${streamUrl}?t=${timestamp}` : `${snapshotUrl}?t=${timestamp}`}
             alt={entity.name}
             onError={handleImageError}
             className="w-full h-full object-contain"
@@ -57,7 +80,7 @@ export function CameraTile({ entity }: CameraTileProps) {
       
       <div className="mt-3">
         <a
-          href={`/api/camera/snapshot/${entity.entity_id}`}
+          href={`/api/cameras/${entity.entity_id}/snapshot`}
           target="_blank"
           rel="noopener noreferrer"
           className="block w-full text-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors"
