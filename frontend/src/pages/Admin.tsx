@@ -282,6 +282,8 @@ export function Admin() {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedDevices, setSelectedDevices] = useState<string[]>([]);
   const [selectedDomains, setSelectedDomains] = useState<string[]>([]);
+  const [showHiddenEntities, setShowHiddenEntities] = useState<boolean>(false);
+  const [showHiddenDevices, setShowHiddenDevices] = useState<boolean>(false);
 
   // Group entities by intelligent name parsing
   const entitiesByDevice = useMemo(() => {
@@ -341,6 +343,22 @@ export function Admin() {
     }
   };
 
+  const handleHideDevice = async (deviceEntities: Entity[]) => {
+    for (const entity of deviceEntities) {
+      if (!pins.hidden.includes(entity.entity_id)) {
+        await hide(entity.entity_id);
+      }
+    }
+  };
+
+  const handleUnhideDevice = async (deviceEntities: Entity[]) => {
+    for (const entity of deviceEntities) {
+      if (pins.hidden.includes(entity.entity_id)) {
+        await unhide(entity.entity_id);
+      }
+    }
+  };
+
   // Filter entities by device, domain, and search query
   const filteredEntitiesByDevice = useMemo(() => {
     let filtered = { ...entitiesByDevice };
@@ -364,8 +382,10 @@ export function Admin() {
       filtered[deviceKey] = {
         ...filtered[deviceKey],
         entities: filtered[deviceKey].entities.filter(entity => {
-          // Filter out hidden entities
-          if (pins.hidden.includes(entity.entity_id)) return false;
+          // Filter out hidden entities unless showHiddenEntities is true
+          if (!showHiddenEntities && pins.hidden.includes(entity.entity_id)) {
+            return false;
+          }
           
           // Filter by domain
           if (selectedDomains.length > 0 && !selectedDomains.includes(entity.domain)) {
@@ -389,6 +409,25 @@ export function Admin() {
       };
     });
     
+    // Filter devices based on showHiddenDevices
+    if (!showHiddenDevices) {
+      // Remove devices where all entities are hidden (unless showHiddenEntities is true)
+      Object.keys(filtered).forEach(deviceKey => {
+        const allHidden = filtered[deviceKey].entities.every(e => pins.hidden.includes(e.entity_id));
+        if (allHidden && filtered[deviceKey].entities.length > 0 && !showHiddenEntities) {
+          delete filtered[deviceKey];
+        }
+      });
+    } else {
+      // Only show devices that have at least one hidden entity
+      Object.keys(filtered).forEach(deviceKey => {
+        const hasHidden = filtered[deviceKey].entities.some(e => pins.hidden.includes(e.entity_id));
+        if (!hasHidden) {
+          delete filtered[deviceKey];
+        }
+      });
+    }
+    
     // Remove devices with no visible entities
     Object.keys(filtered).forEach(deviceKey => {
       if (filtered[deviceKey].entities.length === 0) {
@@ -397,7 +436,7 @@ export function Admin() {
     });
     
     return filtered;
-  }, [entitiesByDevice, selectedDevices, selectedDomains, searchQuery, pins.hidden]);
+  }, [entitiesByDevice, selectedDevices, selectedDomains, searchQuery, pins.hidden, showHiddenEntities, showHiddenDevices]);
 
   return (
     <div className="min-h-screen bg-gray-900 text-gray-100 p-4 md:p-6">
@@ -415,6 +454,28 @@ export function Admin() {
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
+          </div>
+
+          {/* Show Hidden Toggles */}
+          <div className="flex gap-4">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showHiddenEntities}
+                onChange={(e) => setShowHiddenEntities(e.target.checked)}
+                className="w-4 h-4 text-blue-600 bg-gray-700 border-gray-600 rounded focus:ring-blue-500"
+              />
+              <span className="text-sm text-gray-300">Show hidden entities</span>
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showHiddenDevices}
+                onChange={(e) => setShowHiddenDevices(e.target.checked)}
+                className="w-4 h-4 text-blue-600 bg-gray-700 border-gray-600 rounded focus:ring-blue-500"
+              />
+              <span className="text-sm text-gray-300">Show only devices with hidden entities</span>
+            </label>
           </div>
 
           {/* Filters */}
@@ -563,16 +624,22 @@ export function Admin() {
               })
               .map(([deviceKey, deviceData]) => {
                 const devicePinnedCount = deviceData.entities.filter(e => pins.pinned.includes(e.entity_id)).length;
+                const deviceHiddenCount = deviceData.entities.filter(e => pins.hidden.includes(e.entity_id)).length;
                 const allPinned = devicePinnedCount === deviceData.entities.length;
                 const nonePinned = devicePinnedCount === 0;
+                const allHidden = deviceHiddenCount === deviceData.entities.length;
+                const noneHidden = deviceHiddenCount === 0;
                 
                 return (
                   <div key={deviceKey} className="mb-6">
                     <div className="flex items-center justify-between mb-3">
                       <h3 className="text-lg font-semibold text-gray-300">
                         {deviceData.deviceName} ({deviceData.entities.length})
+                        {deviceHiddenCount > 0 && (
+                          <span className="text-sm text-gray-500 ml-2">({deviceHiddenCount} hidden)</span>
+                        )}
                       </h3>
-                      <div className="flex gap-2">
+                      <div className="flex gap-2 flex-wrap">
                         <button
                           onClick={() => handlePinDevice(deviceData.entities)}
                           disabled={allPinned}
@@ -596,6 +663,30 @@ export function Admin() {
                           title={nonePinned ? 'No entities in this device are pinned' : 'Unpin all entities in this device'}
                         >
                           {nonePinned ? 'None Pinned' : `Unpin Device (${devicePinnedCount})`}
+                        </button>
+                        <button
+                          onClick={() => handleHideDevice(deviceData.entities)}
+                          disabled={allHidden}
+                          className={`px-3 py-1 text-sm font-medium rounded transition-colors ${
+                            allHidden
+                              ? 'bg-gray-700 text-gray-500 cursor-not-allowed'
+                              : 'bg-orange-600 hover:bg-orange-700 text-white'
+                          }`}
+                          title={allHidden ? 'All entities in this device are already hidden' : 'Hide all entities in this device'}
+                        >
+                          {allHidden ? 'All Hidden' : `Hide Device (${deviceHiddenCount}/${deviceData.entities.length})`}
+                        </button>
+                        <button
+                          onClick={() => handleUnhideDevice(deviceData.entities)}
+                          disabled={noneHidden}
+                          className={`px-3 py-1 text-sm font-medium rounded transition-colors ${
+                            noneHidden
+                              ? 'bg-gray-700 text-gray-500 cursor-not-allowed'
+                              : 'bg-green-600 hover:bg-green-700 text-white'
+                          }`}
+                          title={noneHidden ? 'No entities in this device are hidden' : 'Unhide all entities in this device'}
+                        >
+                          {noneHidden ? 'None Hidden' : `Unhide Device (${deviceHiddenCount})`}
                         </button>
                       </div>
                     </div>
