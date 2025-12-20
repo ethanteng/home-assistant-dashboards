@@ -7,8 +7,8 @@ import { EntityCard } from '../components/EntityCard';
 import { PinButton } from '../components/PinButton';
 import type { Entity } from '../types';
 
-// Extract device prefix from friendly_name by finding common prefixes across entities
-function findCommonPrefix(friendlyNames: string[]): string {
+// Find the longest common prefix among a set of friendly names
+function findLongestCommonPrefix(friendlyNames: string[]): string {
   if (friendlyNames.length === 0) return '';
   if (friendlyNames.length === 1) return friendlyNames[0];
   
@@ -17,7 +17,7 @@ function findCommonPrefix(friendlyNames: string[]): string {
   const shortest = sorted[0];
   const shortestWords = shortest.split(/\s+/);
   
-  // Try to find the longest common prefix
+  // Try to find the longest common prefix (working backwards from full name)
   for (let prefixLength = shortestWords.length; prefixLength > 0; prefixLength--) {
     const candidatePrefix = shortestWords.slice(0, prefixLength).join(' ');
     const lowerCandidate = candidatePrefix.toLowerCase();
@@ -35,66 +35,59 @@ function findCommonPrefix(friendlyNames: string[]): string {
   return shortest;
 }
 
+// Find all entities that share a common prefix with the given entity
+function findRelatedEntities(entity: Entity, allEntities: Entity[]): Entity[] {
+  const friendlyName = entity.attributes?.friendly_name;
+  if (!friendlyName || typeof friendlyName !== 'string') {
+    return [entity];
+  }
+  
+  const friendlyWords = friendlyName.split(/\s+/);
+  
+  // Try progressively shorter prefixes to find the best grouping
+  // Start with the full name and work backwards
+  for (let prefixLength = friendlyWords.length; prefixLength >= 1; prefixLength--) {
+    const candidatePrefix = friendlyWords.slice(0, prefixLength).join(' ');
+    const lowerCandidate = candidatePrefix.toLowerCase();
+    
+    // Find all entities that start with this prefix
+    const matches = allEntities.filter(e => {
+      const otherFriendlyName = e.attributes?.friendly_name;
+      if (!otherFriendlyName || typeof otherFriendlyName !== 'string') return false;
+      return otherFriendlyName.toLowerCase().startsWith(lowerCandidate);
+    });
+    
+    // If we found multiple matches (including self), use this prefix
+    if (matches.length > 1) {
+      return matches;
+    }
+  }
+  
+  // No related entities found, return just this one
+  return [entity];
+}
+
 // Extract device name from friendly_name attribute, falling back to entity parsing
 function extractDevicePrefix(entity: Entity, allEntities: Entity[]): string {
   // Priority 1: Use friendly_name attribute if available
   const friendlyName = entity.attributes?.friendly_name;
   if (friendlyName && typeof friendlyName === 'string') {
-    // Find all entities that share a prefix with this one
-    const relatedEntities = allEntities.filter(e => {
-      const otherFriendlyName = e.attributes?.friendly_name;
-      if (!otherFriendlyName || typeof otherFriendlyName !== 'string') return false;
-      
-      const thisWords = friendlyName.toLowerCase().split(/\s+/);
-      const otherWords = otherFriendlyName.toLowerCase().split(/\s+/);
-      
-      // Check if they share at least the first word
-      if (thisWords.length > 0 && otherWords.length > 0) {
-        return thisWords[0] === otherWords[0];
-      }
-      return false;
-    });
+    // Find all related entities that share a common prefix
+    const relatedEntities = findRelatedEntities(entity, allEntities);
     
     if (relatedEntities.length > 1) {
-      // Find common prefix among related entities
+      // Find the longest common prefix among related entities
       const relatedFriendlyNames = relatedEntities
         .map(e => e.attributes?.friendly_name)
         .filter((name): name is string => typeof name === 'string');
       
-      const commonPrefix = findCommonPrefix(relatedFriendlyNames);
-      if (commonPrefix) {
+      const commonPrefix = findLongestCommonPrefix(relatedFriendlyNames);
+      if (commonPrefix && commonPrefix.length > 0) {
         return commonPrefix;
       }
     }
     
-    // Fallback: strip common suffixes from this entity's friendly_name
-    const friendlyWords = friendlyName.split(/\s+/);
-    
-    // Common suffixes/attributes to ignore when grouping
-    const suffixes = [
-      'motion', 'battery', 'light', 'sensor', 'switch', 'status', 'volume', 
-      'counter', 'remaining', 'lifetime', 'detection', 'connectivity', 
-      'activity', 'ding', 'last', 'next', 'automatic', 'backup', 'manager', 
-      'scheduled', 'successful', 'attempted', 'siren', 'rain', 'safety',
-      'page', 'drum', 'duplex', 'unit', 'toner', 'black', 'external', 'ip',
-      'wan', 'live', 'view', 'test', 'announcement', 'alert', 'dawn', 'dusk',
-      'rising', 'setting', 'midnight', 'noon', 'series', 'bk', 'camera',
-      'temperature', 'wi-fi', 'signal', 'strength'
-    ];
-    
-    // Find the longest prefix that doesn't end with a common suffix
-    for (let i = friendlyWords.length; i > 0; i--) {
-      const lastWord = friendlyWords[i - 1].toLowerCase();
-      if (!suffixes.includes(lastWord) || i === 1) {
-        return friendlyWords.slice(0, i).join(' ');
-      }
-    }
-    
-    // If all words are suffixes, use first word or two
-    if (friendlyWords.length >= 2) {
-      return friendlyWords.slice(0, 2).join(' ');
-    }
-    
+    // Fallback: use the friendly_name as-is if no related entities found
     return friendlyName;
   }
   
@@ -132,9 +125,26 @@ function extractDevicePrefix(entity: Entity, allEntities: Entity[]): string {
 // Group entities by intelligent name parsing
 function groupEntitiesByName(entities: Entity[]): Record<string, { entities: Entity[]; deviceName: string }> {
   const grouped: Record<string, { entities: Entity[]; deviceName: string }> = {};
+  const processed = new Set<string>();
   
   entities.forEach(entity => {
-    const deviceName = extractDevicePrefix(entity, entities);
+    // Skip if already processed (grouped with another entity)
+    if (processed.has(entity.entity_id)) {
+      return;
+    }
+    
+    // Find all related entities and their common prefix
+    const relatedEntities = findRelatedEntities(entity, entities);
+    const relatedFriendlyNames = relatedEntities
+      .map(e => e.attributes?.friendly_name)
+      .filter((name): name is string => typeof name === 'string');
+    
+    let deviceName: string;
+    if (relatedFriendlyNames.length > 0) {
+      deviceName = findLongestCommonPrefix(relatedFriendlyNames);
+    } else {
+      deviceName = extractDevicePrefix(entity, entities);
+    }
     
     // Normalize device name for grouping (lowercase, no spaces)
     const deviceKey = deviceName.toLowerCase().replace(/\s+/g, '_');
@@ -142,7 +152,14 @@ function groupEntitiesByName(entities: Entity[]): Record<string, { entities: Ent
     if (!grouped[deviceKey]) {
       grouped[deviceKey] = { entities: [], deviceName };
     }
-    grouped[deviceKey].entities.push(entity);
+    
+    // Add all related entities to this group
+    relatedEntities.forEach(relatedEntity => {
+      if (!processed.has(relatedEntity.entity_id)) {
+        grouped[deviceKey].entities.push(relatedEntity);
+        processed.add(relatedEntity.entity_id);
+      }
+    });
   });
   
   return grouped;
