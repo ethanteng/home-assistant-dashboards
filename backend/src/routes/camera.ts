@@ -31,7 +31,7 @@ router.get('/snapshot/:entityId', async (req, res) => {
 });
 
 // New snapshot endpoint: GET /:id/snapshot (mounted at /api/cameras)
-// Returns a single JPEG frame, terminates after first frame
+// Returns a single JPEG frame by reading once and closing immediately
 router.get('/:id/snapshot', async (req, res) => {
   try {
     const { id } = req.params;
@@ -47,7 +47,7 @@ router.get('/:id/snapshot', async (req, res) => {
       return res.status(500).json({ error: 'HA_TOKEN not configured' });
     }
     
-    // Proxy request to Home Assistant camera_proxy with time=now
+    // Proxy request to Home Assistant camera_proxy with time=now (cache-busting only)
     const haUrl = `${HA_BASE_URL}/api/camera_proxy/${id}?time=now`;
     
     const response = await axios.get(haUrl, {
@@ -60,17 +60,45 @@ router.get('/:id/snapshot', async (req, res) => {
     // Set headers for single JPEG frame
     res.setHeader('Content-Type', 'image/jpeg');
     res.setHeader('Cache-Control', 'no-store');
-    // Allow images to be displayed in any context (fix CSP issues)
     res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data: blob:; script-src 'none'; style-src 'none';");
     
-    // Pipe the stream directly - ?time=now should return a single frame
-    // Terminate connection after first frame by destroying the stream when done
-    response.data.on('end', () => {
-      res.end();
+    // Read response once, then close connection immediately
+    // This causes HA to send one JPEG frame and stop
+    const chunks: Buffer[] = [];
+    let frameComplete = false;
+    
+    response.data.on('data', (chunk: Buffer) => {
+      if (!frameComplete) {
+        chunks.push(chunk);
+        const buffer = Buffer.concat(chunks);
+        
+        // Check for JPEG end marker (FF D9) - indicates complete frame
+        if (buffer.includes(Buffer.from([0xFF, 0xD9]))) {
+          frameComplete = true;
+          // Send the complete JPEG frame
+          res.send(buffer);
+          res.end();
+          // Close the HA connection immediately
+          response.data.destroy();
+        }
+      }
     });
     
+    response.data.on('end', () => {
+      // If we didn't detect JPEG end marker, send what we have
+      if (!frameComplete && chunks.length > 0) {
+        const buffer = Buffer.concat(chunks);
+        res.send(buffer);
+        res.end();
+      } else if (!frameComplete) {
+        res.end();
+      }
+    });
+    
+    // Handle errors
     response.data.on('error', (error: any) => {
-      console.error('Error streaming camera snapshot:', error);
+      console.error('Error fetching camera snapshot:', error);
+      response.data.destroy();
       if (!res.headersSent) {
         res.status(500).json({ error: 'Failed to fetch camera snapshot' });
       } else {
@@ -78,14 +106,13 @@ router.get('/:id/snapshot', async (req, res) => {
       }
     });
     
-    // Handle client disconnect - stop the stream
+    // Handle client disconnect
     req.on('close', () => {
       response.data.destroy();
-      res.end();
+      if (!res.headersSent) {
+        res.end();
+      }
     });
-    
-    // Pipe the response stream to the client
-    response.data.pipe(res);
     
   } catch (error: any) {
     console.error('Error fetching camera snapshot:', error);
@@ -98,7 +125,7 @@ router.get('/:id/snapshot', async (req, res) => {
 });
 
 // New stream endpoint: GET /:id/stream (mounted at /api/cameras)
-// Returns MJPEG live stream, pipes directly to client
+// Returns MJPEG live stream by keeping connection open and piping
 router.get('/:id/stream', async (req, res) => {
   try {
     const { id } = req.params;
@@ -114,7 +141,7 @@ router.get('/:id/stream', async (req, res) => {
       return res.status(500).json({ error: 'HA_TOKEN not configured' });
     }
     
-    // Proxy request to Home Assistant camera_proxy
+    // Proxy request to Home Assistant camera_proxy (no query params)
     const haUrl = `${HA_BASE_URL}/api/camera_proxy/${id}`;
     
     const response = await axios.get(haUrl, {
@@ -124,7 +151,7 @@ router.get('/:id/stream', async (req, res) => {
       responseType: 'stream',
     });
     
-    // Preserve headers from Home Assistant response
+    // Preserve Content-Type from Home Assistant (multipart/x-mixed-replace for MJPEG)
     const contentType = response.headers['content-type'];
     if (contentType) {
       res.setHeader('Content-Type', contentType);
@@ -138,7 +165,8 @@ router.get('/:id/stream', async (req, res) => {
     // Set CSP headers to allow streaming content
     res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data: blob:; script-src 'none'; style-src 'none';");
     
-    // Pipe the stream directly to client
+    // Pipe the stream directly to client - keep connection open
+    // HA will stream MJPEG continuously until client disconnects
     response.data.pipe(res);
     
     // Handle errors
@@ -157,7 +185,7 @@ router.get('/:id/stream', async (req, res) => {
       res.end();
     });
     
-    // Handle HA response end
+    // Handle HA response end (shouldn't happen for continuous stream)
     response.data.on('end', () => {
       res.end();
     });
