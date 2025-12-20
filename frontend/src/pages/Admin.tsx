@@ -333,6 +333,14 @@ export function Admin() {
     }
   };
 
+  const handleUnpinDevice = async (deviceEntities: Entity[]) => {
+    for (const entity of deviceEntities) {
+      if (pins.pinned.includes(entity.entity_id)) {
+        await unpin(entity.entity_id);
+      }
+    }
+  };
+
   // Filter entities by device, domain, and search query
   const filteredEntitiesByDevice = useMemo(() => {
     let filtered = { ...entitiesByDevice };
@@ -556,6 +564,7 @@ export function Admin() {
               .map(([deviceKey, deviceData]) => {
                 const devicePinnedCount = deviceData.entities.filter(e => pins.pinned.includes(e.entity_id)).length;
                 const allPinned = devicePinnedCount === deviceData.entities.length;
+                const nonePinned = devicePinnedCount === 0;
                 
                 return (
                   <div key={deviceKey} className="mb-6">
@@ -563,18 +572,32 @@ export function Admin() {
                       <h3 className="text-lg font-semibold text-gray-300">
                         {deviceData.deviceName} ({deviceData.entities.length})
                       </h3>
-                      <button
-                        onClick={() => handlePinDevice(deviceData.entities)}
-                        disabled={allPinned}
-                        className={`px-3 py-1 text-sm font-medium rounded transition-colors ${
-                          allPinned
-                            ? 'bg-gray-700 text-gray-500 cursor-not-allowed'
-                            : 'bg-blue-600 hover:bg-blue-700 text-white'
-                        }`}
-                        title={allPinned ? 'All entities in this device are already pinned' : 'Pin all entities in this device'}
-                      >
-                        {allPinned ? 'All Pinned' : `Pin Device (${devicePinnedCount}/${deviceData.entities.length})`}
-                      </button>
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => handlePinDevice(deviceData.entities)}
+                          disabled={allPinned}
+                          className={`px-3 py-1 text-sm font-medium rounded transition-colors ${
+                            allPinned
+                              ? 'bg-gray-700 text-gray-500 cursor-not-allowed'
+                              : 'bg-blue-600 hover:bg-blue-700 text-white'
+                          }`}
+                          title={allPinned ? 'All entities in this device are already pinned' : 'Pin all entities in this device'}
+                        >
+                          {allPinned ? 'All Pinned' : `Pin Device (${devicePinnedCount}/${deviceData.entities.length})`}
+                        </button>
+                        <button
+                          onClick={() => handleUnpinDevice(deviceData.entities)}
+                          disabled={nonePinned}
+                          className={`px-3 py-1 text-sm font-medium rounded transition-colors ${
+                            nonePinned
+                              ? 'bg-gray-700 text-gray-500 cursor-not-allowed'
+                              : 'bg-red-600 hover:bg-red-700 text-white'
+                          }`}
+                          title={nonePinned ? 'No entities in this device are pinned' : 'Unpin all entities in this device'}
+                        >
+                          {nonePinned ? 'None Pinned' : `Unpin Device (${devicePinnedCount})`}
+                        </button>
+                      </div>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                       {deviceData.entities.map(entity => (
