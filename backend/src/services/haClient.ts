@@ -40,17 +40,31 @@ export async function getServices(): Promise<ServicesResponse> {
     }
     
     // Handle different response formats
-    // Format 1: Array of { domain: string, services: string[] }
+    // Format 1: Array of { domain: string, services: object } or { domain: string, services: string[] }
     if (Array.isArray(data)) {
       const servicesResponse: ServicesResponse = {};
-      data.forEach(({ domain, services }: { domain: string; services: string[] }) => {
-        if (domain && Array.isArray(services)) {
+      data.forEach(({ domain, services }: { domain: string; services: any }) => {
+        if (domain) {
           servicesResponse[domain] = {};
-          services.forEach(service => {
-            servicesResponse[domain][service] = {
-              description: service.replace(/_/g, ' '),
-            };
-          });
+          
+          // Handle services as an object: { "turn_on": {...}, "turn_off": {...} }
+          if (typeof services === 'object' && services !== null && !Array.isArray(services)) {
+            for (const [serviceName, serviceDef] of Object.entries(services)) {
+              const def = serviceDef as any;
+              servicesResponse[domain][serviceName] = {
+                description: def?.description || serviceName.replace(/_/g, ' '),
+                fields: def?.fields,
+              };
+            }
+          }
+          // Handle services as an array: ["turn_on", "turn_off"]
+          else if (Array.isArray(services)) {
+            services.forEach(service => {
+              servicesResponse[domain][service] = {
+                description: service.replace(/_/g, ' '),
+              };
+            });
+          }
         }
       });
       console.log('[getServices] Transformed to', Object.keys(servicesResponse).length, 'domains');
