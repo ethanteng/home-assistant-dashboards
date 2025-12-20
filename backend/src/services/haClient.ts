@@ -127,19 +127,30 @@ export async function callService(serviceCall: ServiceCall): Promise<any> {
     const { domain, service, target, data } = serviceCall;
     const url = `/api/services/${domain}/${service}`;
     
+    // Home Assistant API expects entity_id and other fields directly in the payload
+    // Merge target fields and data into a single payload object
     const payload: any = {};
+    
     if (target) {
-      payload.target = target;
+      // Flatten target.entity_id and target.area_id into the payload
+      if (target.entity_id) {
+        payload.entity_id = target.entity_id;
+      }
+      if (target.area_id) {
+        payload.area_id = target.area_id;
+      }
     }
+    
+    // Merge any additional data fields
     if (data) {
-      payload.service_data = data;
+      Object.assign(payload, data);
     }
     
     const response = await client.post(url, payload);
     return response.data;
   } catch (error: any) {
     console.error('Error calling Home Assistant service:', error);
-    const message = error.response?.data?.message || error.message || 'Failed to call service';
+    const message = error.response?.data?.message || error.response?.data || error.message || 'Failed to call service';
     throw new Error(message);
   }
 }
