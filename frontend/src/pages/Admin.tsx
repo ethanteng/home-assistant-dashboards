@@ -283,7 +283,6 @@ export function Admin() {
   const [selectedDevices, setSelectedDevices] = useState<string[]>([]);
   const [selectedDomains, setSelectedDomains] = useState<string[]>([]);
   const [showHiddenEntities, setShowHiddenEntities] = useState<boolean>(false);
-  const [showHiddenDevices, setShowHiddenDevices] = useState<boolean>(false);
 
   // Group entities by intelligent name parsing
   const entitiesByDevice = useMemo(() => {
@@ -409,24 +408,13 @@ export function Admin() {
       };
     });
     
-    // Filter devices based on showHiddenDevices
-    if (!showHiddenDevices) {
-      // Remove devices where all entities are hidden (unless showHiddenEntities is true)
-      Object.keys(filtered).forEach(deviceKey => {
-        const allHidden = filtered[deviceKey].entities.every(e => pins.hidden.includes(e.entity_id));
-        if (allHidden && filtered[deviceKey].entities.length > 0 && !showHiddenEntities) {
-          delete filtered[deviceKey];
-        }
-      });
-    } else {
-      // Only show devices that have at least one hidden entity
-      Object.keys(filtered).forEach(deviceKey => {
-        const hasHidden = filtered[deviceKey].entities.some(e => pins.hidden.includes(e.entity_id));
-        if (!hasHidden) {
-          delete filtered[deviceKey];
-        }
-      });
-    }
+    // Remove devices where all entities are hidden (unless showHiddenEntities is true)
+    Object.keys(filtered).forEach(deviceKey => {
+      const allHidden = filtered[deviceKey].entities.every(e => pins.hidden.includes(e.entity_id));
+      if (allHidden && filtered[deviceKey].entities.length > 0 && !showHiddenEntities) {
+        delete filtered[deviceKey];
+      }
+    });
     
     // Remove devices with no visible entities
     Object.keys(filtered).forEach(deviceKey => {
@@ -436,7 +424,7 @@ export function Admin() {
     });
     
     return filtered;
-  }, [entitiesByDevice, selectedDevices, selectedDomains, searchQuery, pins.hidden, showHiddenEntities, showHiddenDevices]);
+  }, [entitiesByDevice, selectedDevices, selectedDomains, searchQuery, pins.hidden, showHiddenEntities]);
 
   return (
     <div className="min-h-screen bg-gray-900 text-gray-100 p-4 md:p-6">
@@ -456,27 +444,6 @@ export function Admin() {
             />
           </div>
 
-          {/* Show Hidden Toggles */}
-          <div className="flex gap-4">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={showHiddenEntities}
-                onChange={(e) => setShowHiddenEntities(e.target.checked)}
-                className="w-4 h-4 text-blue-600 bg-gray-700 border-gray-600 rounded focus:ring-blue-500"
-              />
-              <span className="text-sm text-gray-300">Show hidden entities</span>
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={showHiddenDevices}
-                onChange={(e) => setShowHiddenDevices(e.target.checked)}
-                className="w-4 h-4 text-blue-600 bg-gray-700 border-gray-600 rounded focus:ring-blue-500"
-              />
-              <span className="text-sm text-gray-300">Show only devices with hidden entities</span>
-            </label>
-          </div>
 
           {/* Filters */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -598,17 +565,26 @@ export function Admin() {
           )}
         </div>
 
-        {/* Unpin All Button */}
-        {pins.pinned.length > 0 && (
-          <div className="mb-6">
+        {/* Unpin All Button and Show Hidden Toggle */}
+        <div className="mb-6 flex items-center gap-4">
+          {pins.pinned.length > 0 && (
             <button
               onClick={handleUnpinAll}
               className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-medium rounded-lg transition-colors"
             >
               Unpin All ({pins.pinned.length})
             </button>
-          </div>
-        )}
+          )}
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={showHiddenEntities}
+              onChange={(e) => setShowHiddenEntities(e.target.checked)}
+              className="w-4 h-4 text-blue-600 bg-gray-700 border-gray-600 rounded focus:ring-blue-500"
+            />
+            <span className="text-sm text-gray-300">Show hidden entities</span>
+          </label>
+        </div>
 
         {/* Devices */}
         <div className="mb-8">
