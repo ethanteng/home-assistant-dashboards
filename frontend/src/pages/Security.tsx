@@ -81,7 +81,7 @@ export function Security() {
               {doorEntities.map(entity => (
                 <div key={entity.entity_id} className="relative">
                   <EntityCard entity={entity} compact />
-                  <div className="absolute top-2 right-2">
+                  <div className="absolute top-1 right-1 z-10">
                     <PinButton
                       isPinned={pins.pinned.includes(entity.entity_id)}
                       isHidden={pins.hidden.includes(entity.entity_id)}
@@ -110,7 +110,7 @@ export function Security() {
               {motionEntities.map(entity => (
                 <div key={entity.entity_id} className="relative">
                   <EntityCard entity={entity} compact />
-                  <div className="absolute top-2 right-2">
+                  <div className="absolute top-1 right-1 z-10">
                     <PinButton
                       isPinned={pins.pinned.includes(entity.entity_id)}
                       isHidden={pins.hidden.includes(entity.entity_id)}
@@ -141,7 +141,7 @@ export function Security() {
                 .map(entity => (
                   <div key={entity.entity_id} className="relative">
                     <EntityCard entity={entity} compact />
-                    <div className="absolute top-2 right-2">
+                    <div className="absolute top-1 right-1 z-10">
                       <PinButton
                         isPinned={pins.pinned.includes(entity.entity_id)}
                         isHidden={pins.hidden.includes(entity.entity_id)}

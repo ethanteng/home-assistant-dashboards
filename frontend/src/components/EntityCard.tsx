@@ -47,7 +47,7 @@ export function EntityCard({
 
   if (compact) {
     return (
-      <div className="bg-gray-800 rounded-lg p-3 border border-gray-700">
+      <div className="bg-gray-800 rounded-lg p-3 border border-gray-700 pr-12">
         <div className="flex items-center justify-between">
           <div className="flex-1 min-w-0">
             <div className="text-sm font-medium text-gray-200 truncate">
@@ -55,7 +55,7 @@ export function EntityCard({
             </div>
             <div className="text-xs text-gray-400 mt-1">{entity.domain}</div>
           </div>
-          <div className={`ml-3 px-2 py-1 rounded text-xs font-medium ${getStateColor()} text-white`}>
+          <div className={`ml-3 px-2 py-1 rounded text-xs font-medium ${getStateColor()} text-white shrink-0`}>
             {getStateText()}
           </div>
         </div>
