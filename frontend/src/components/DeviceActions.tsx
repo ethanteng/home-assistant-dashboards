@@ -27,9 +27,7 @@ export function DeviceActions({
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const allPinned = pinnedCount === entities.length;
-  const nonePinned = pinnedCount === 0;
   const allHidden = hiddenCount === entities.length;
-  const noneHidden = hiddenCount === 0;
 
   // Close dropdown when clicking outside
   useEffect(() => {
